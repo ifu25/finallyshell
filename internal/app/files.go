@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"slices"
@@ -23,6 +24,8 @@ type fileState struct {
 	table    ui.ListState
 	chosen   ui.Selection[string] // names in cwd
 	row      int
+	sort     ui.SortOrder
+	sortedBy ui.SortOrder
 
 	// reveal is a name to choose in the table once cwd is read again: a
 	// file just renamed or made.
@@ -61,6 +64,8 @@ func (f *fileState) init() {
 	f.row = -1
 	f.treeRow = -1
 	f.tree.Open.Add("/")
+	f.sort = ui.SortOrder{Column: "name"}
+	f.sortedBy = f.sort
 }
 
 // chosenNames are the names of the rows chosen in the table.
@@ -97,6 +102,16 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 		a.post(func() {
 			f.loading = false
 			if err != nil {
+				if s.Host != nil && s.Host.LastDir == dir {
+					if home, hErr := s.sftp.Getwd(); hErr == nil && home != "" && home != dir {
+						s.Host.LastDir = home
+						if a.saveHosts != nil {
+							a.saveHosts(a.hosts)
+						}
+						a.openDir(s, home)
+						return
+					}
+				}
 				if !quiet {
 					f.err = &dirError{dir, err}
 					f.pathEdit = f.cwd
@@ -109,8 +124,15 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 				f.row = -1
 			}
 			f.cwd, f.pathEdit, f.entries = dir, dir, entries
-			f.subdirs[dir] = dirNames(dir, entries)
-			if i := slices.IndexFunc(entries, func(e remotefs.Entry) bool { return e.Name == f.reveal }); f.reveal != "" && i >= 0 {
+			f.sortEntries()
+			f.subdirs[dir] = dirNames(dir, f.entries)
+			if s.Host != nil && s.Host.LastDir != dir {
+				s.Host.LastDir = dir
+				if a.saveHosts != nil {
+					a.saveHosts(a.hosts)
+				}
+			}
+			if i := slices.IndexFunc(f.entries, func(e remotefs.Entry) bool { return e.Name == f.reveal }); f.reveal != "" && i >= 0 {
 				f.chosen.Clear()
 				f.chosen.Add(f.reveal)
 				f.row = i
@@ -120,11 +142,11 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 			// Open the tree down to the directory.
 			for p := dir; ; p = path.Dir(p) {
 				f.tree.Open.Add(p)
-				if p == "/" {
+				if p == "/" || p == "." || path.Dir(p) == p {
 					break
 				}
 			}
-			for p := path.Dir(dir); p != "/" && f.subdirs[p] == nil; p = path.Dir(p) {
+			for p := path.Dir(dir); p != "/" && p != "." && path.Dir(p) != p && f.subdirs[p] == nil; p = path.Dir(p) {
 				a.loadSubdirs(s, p)
 			}
 			if dir != "/" && f.subdirs["/"] == nil {
@@ -190,12 +212,105 @@ func entryKind(e remotefs.Entry) string {
 
 func fileColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "name", Title: locales.ColName(), MinWidth: 160},
-		{ID: "size", Title: locales.ColSize(), Width: 90, Align: ui.End},
-		{ID: "type", Title: locales.ColType(), Width: 90},
-		{ID: "modified", Title: locales.ColModified(), Width: 140},
-		{ID: "perms", Title: locales.ColPermissions(), Width: 100},
-		{ID: "owner", Title: locales.ColOwner(), Width: 96},
+		{ID: "name", Title: locales.ColName(), MinWidth: 160, Sortable: true},
+		{ID: "size", Title: locales.ColSize(), Width: 90, Align: ui.End, Sortable: true},
+		{ID: "type", Title: locales.ColType(), Width: 90, Sortable: true},
+		{ID: "modified", Title: locales.ColModified(), Width: 140, Sortable: true},
+		{ID: "perms", Title: locales.ColPermissions(), Width: 100, Sortable: true},
+		{ID: "owner", Title: locales.ColOwner(), Width: 96, Sortable: true},
+	}
+}
+
+// sortEntries sorts f.entries according to f.sort. Directories always appear
+// before regular files.
+func (f *fileState) sortEntries() {
+	if f.sort.Column == "" {
+		f.sort = ui.SortOrder{Column: "name"}
+	}
+	by := f.sort
+	slices.SortStableFunc(f.entries, func(x, y remotefs.Entry) int {
+		if x.IsDir() != y.IsDir() {
+			if x.IsDir() {
+				return -1
+			}
+			return 1
+		}
+		var r int
+		switch by.Column {
+		case "name":
+			r = cmp.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
+			if r == 0 {
+				r = cmp.Compare(x.Name, y.Name)
+			}
+		case "size":
+			r = cmp.Compare(x.Size, y.Size)
+		case "type":
+			r = cmp.Compare(strings.ToLower(entryKind(x)), strings.ToLower(entryKind(y)))
+		case "modified":
+			r = cmp.Compare(x.ModTime.UnixNano(), y.ModTime.UnixNano())
+		case "perms":
+			r = cmp.Compare(x.Mode.Perm(), y.Mode.Perm())
+		case "owner":
+			r = cmp.Compare(x.UID, y.UID)
+			if r == 0 {
+				r = cmp.Compare(x.GID, y.GID)
+			}
+		}
+		if by.Descending {
+			r = -r
+		}
+		if r == 0 {
+			r = cmp.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
+			if r == 0 {
+				r = cmp.Compare(x.Name, y.Name)
+			}
+		}
+		return r
+	})
+	f.sortedBy = f.sort
+}
+
+// sortFiles sorts the session's file entries and preserves the row index
+// of the chosen entry.
+func (a *App) sortFiles(s *Session) {
+	f := &s.files
+	var selectedName string
+	if f.row >= 0 && f.row < len(f.entries) {
+		selectedName = f.entries[f.row].Name
+	}
+	f.sortEntries()
+	if selectedName != "" {
+		if i := slices.IndexFunc(f.entries, func(e remotefs.Entry) bool { return e.Name == selectedName }); i >= 0 {
+			f.row = i
+		}
+	}
+}
+
+// sortMenu builds the sort submenu in the context menu or toolbar button.
+func (a *App) sortMenu(m *ui.Menu, s *Session) {
+	f := &s.files
+	if f.sort.Column == "" {
+		f.sort = ui.SortOrder{Column: "name"}
+	}
+	for _, col := range fileColumns() {
+		c := col
+		if m.Item(c.Title).Radio(f.sort.Column == c.ID).Chosen() {
+			if f.sort.Column == c.ID {
+				f.sort.Descending = !f.sort.Descending
+			} else {
+				f.sort = ui.SortOrder{Column: c.ID}
+			}
+			a.sortFiles(s)
+		}
+	}
+	m.Separator()
+	if m.Item(locales.SortAscending()).Radio(!f.sort.Descending).Chosen() {
+		f.sort.Descending = false
+		a.sortFiles(s)
+	}
+	if m.Item(locales.SortDescending()).Radio(f.sort.Descending).Chosen() {
+		f.sort.Descending = true
+		a.sortFiles(s)
 	}
 }
 
@@ -210,11 +325,36 @@ func (a *App) filePanel(c *ui.Context) {
 		return
 	}
 	f := &s.files
+	if c.Shortcut(ui.Ctrl, ui.KeyO) {
+		a.openOpenDirDialog(s)
+	}
+	if c.Shortcut(ui.Ctrl, ui.KeyB) && f.cwd != "" {
+		a.addBookmark(s, f.cwd)
+	}
+	for i := 1; i <= 9; i++ {
+		key := ui.Key(int(ui.Key1) + i - 1)
+		if c.Shortcut(ui.Ctrl, key) {
+			sc := fmt.Sprintf("Ctrl+%d", i)
+			if bm := a.findBookmarkByShortcut(s, sc); bm != nil {
+				a.openDir(s, bm.Path)
+				break
+			}
+		}
+	}
 	ui.Column(c.Key(s.ID)).Grow(1).Children(func() {
 		ui.Row(c).Padding(4, 8).Gap(4).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
 			if ui.TextInput(c, &f.pathEdit).Grow(1).Submitted() {
 				a.openDir(s, f.pathEdit)
 			}
+			ui.Row(c).Gap(1).Children(func() {
+				openBtn := widgets.IconButton(c, "folder", locales.OpenDirectory()+" (Ctrl+O)")
+				openBtn.ContextMenu(func(m *ui.Menu) { a.bookmarksMenu(m, s) })
+				if openBtn.Clicked() {
+					a.openOpenDirDialog(s)
+				}
+				arrowBtn := widgets.IconButton(c, "chevron-down", locales.Bookmarks()).Width(16)
+				arrowBtn.Menu(func(m *ui.Menu) { a.bookmarksMenu(m, s) })
+			})
 			if widgets.IconButton(c, "arrow-up", locales.ParentFolder()).Clicked() && f.cwd != "" {
 				a.openDir(s, path.Dir(f.cwd))
 			}
@@ -245,6 +385,7 @@ func (a *App) filePanel(c *ui.Context) {
 			if dl.Clicked() && len(names) > 0 {
 				a.download(s, names, "")
 			}
+			widgets.IconButton(c, "arrow-down-up", locales.SortBy()).Menu(func(m *ui.Menu) { a.sortMenu(m, s) })
 			if f.loading {
 				ui.Spinner(c)
 			}
@@ -309,6 +450,13 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 
 func (a *App) fileTable(c *ui.Context, s *Session) {
 	f := &s.files
+	if f.sort.Column == "" {
+		f.sort = ui.SortOrder{Column: "name"}
+	}
+	f.table.Sort = &f.sort
+	if f.sort != f.sortedBy {
+		a.sortFiles(s)
+	}
 	entries := f.entries
 	f.table.Selected = &f.row
 	f.table.Selection = &f.chosen
@@ -392,6 +540,16 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 				a.askNew(s, f.cwd, opCreate)
 			}
 			m.Separator()
+			targetBookmarkDir := f.cwd
+			if len(names) == 1 {
+				if e, ok := f.entry(names); ok && e.IsDir() {
+					targetBookmarkDir = path.Join(f.cwd, e.Name)
+				}
+			}
+			if m.Item(locales.AddPathToBookmarks()).Shortcut(ui.Ctrl, ui.KeyB).Disabled(targetBookmarkDir == "").Chosen() {
+				a.addBookmark(s, targetBookmarkDir)
+			}
+			m.Separator()
 			e, one := f.entry(names)
 			if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).Chosen() && one {
 				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
@@ -403,6 +561,7 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 			if m.Item(locales.Refresh()).Chosen() {
 				a.openDir(s, f.cwd)
 			}
+			m.Submenu(locales.SortBy(), func(sm *ui.Menu) { a.sortMenu(sm, s) })
 			if len(names) == 1 && m.Item(locales.CopyPath()).Chosen() {
 				c.WriteClipboard(path.Join(f.cwd, names[0]))
 			}

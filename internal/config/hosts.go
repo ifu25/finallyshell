@@ -105,7 +105,19 @@ type Host struct {
 	// server's, so they sync with the host.
 	MonitorIfaces []string `json:"monitorIfaces,omitempty"`
 
+	// LastDir is the last directory opened in the file panel on this host.
+	LastDir string `json:"lastDir,omitempty"`
+
+	// Bookmarks are the bookmarked directory paths on this host.
+	Bookmarks []Bookmark `json:"bookmarks,omitempty"`
+
 	extra extras
+}
+
+// Bookmark is a bookmarked directory path with an optional shortcut.
+type Bookmark struct {
+	Path     string `json:"path"`
+	Shortcut string `json:"shortcut,omitempty"`
 }
 
 // DefaultTermType is the terminal type of a host that names none: what
@@ -432,6 +444,26 @@ func (s *Store) MarkConnected(id string, t time.Time) bool {
 		h.LastConnectedAt = t
 	}
 	return h != nil
+}
+
+// SetLastDir notes the last directory opened on host id. It reports whether it changed.
+func (s *Store) SetLastDir(id, dir string) bool {
+	h := s.Host(id)
+	if h != nil && h.LastDir != dir {
+		h.LastDir = dir
+		return true
+	}
+	return false
+}
+
+// SetBookmarks sets the bookmarked directories of the host with id.
+func (s *Store) SetBookmarks(id string, bookmarks []Bookmark) bool {
+	h := s.Host(id)
+	if h != nil {
+		h.Bookmarks = bookmarks
+		return true
+	}
+	return false
 }
 
 // ClearRecents empties the recent list, keeping the hosts.

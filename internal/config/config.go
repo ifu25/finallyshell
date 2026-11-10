@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // Dir is where the app keeps its files: $FINALLYSHELL_DIR, else
@@ -222,6 +223,10 @@ type Settings struct {
 	// when the shell's working directory changes; by default the panel
 	// goes to it (the toggle in the panel's toolbar).
 	NoFollowTerminalDir bool `json:"noFollowTerminalDir,omitempty"`
+
+	// SharedBookmarks are bookmarked directories shared across all hosts.
+	// A pointer keeps Settings comparable.
+	SharedBookmarks *[]Bookmark `json:"sharedBookmarks,omitempty"`
 	// NoAgentIcons hides the logo of the coding agent running in a
 	// session's shell, which its tab shows by default, and leaves out the
 	// reads of the server that tell it (Options › Terminal).
@@ -387,4 +392,18 @@ func SaveSettings(s Settings) error {
 		return err
 	}
 	return os.WriteFile(settingsPath(), data, 0o600)
+}
+
+// GetSharedBookmarks returns the shared bookmarks.
+func (s *Settings) GetSharedBookmarks() []Bookmark {
+	if s.SharedBookmarks == nil {
+		return nil
+	}
+	return *s.SharedBookmarks
+}
+
+// SetSharedBookmarks sets the shared bookmarks.
+func (s *Settings) SetSharedBookmarks(bms []Bookmark) {
+	clone := slices.Clone(bms)
+	s.SharedBookmarks = &clone
 }

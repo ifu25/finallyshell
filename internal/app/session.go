@@ -234,13 +234,17 @@ func (a *App) connect(s *Session, secret string) {
 		if home == "" {
 			home = "/"
 		}
+		targetDir := home
+		if s.Host != nil && s.Host.LastDir != "" {
+			targetDir = s.Host.LastDir
+		}
 		a.post(func() {
 			if ctx.Err() != nil {
 				sc.Close()
 				return
 			}
 			s.sftp = sc
-			a.openDir(s, home)
+			a.openDir(s, targetDir)
 		})
 	}()
 }

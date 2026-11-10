@@ -227,6 +227,8 @@ type App struct {
 	replace *replaceQuestion
 	// The file panel's dialog: a rename, a new folder or file, a delete.
 	fileDlg *fileDialog
+	// The open directory and bookmarks dialog.
+	openDirDlg *openDirDialog
 
 	// The System info popover, and what reads it (readSysInfo when nil).
 	sysInfo     sysInfoPopover

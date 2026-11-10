@@ -26,6 +26,12 @@ func (a *App) dialogs(c *ui.Context) {
 			a.closeFileDialog(d)
 		}
 	}
+	if d := a.openDirDlg; d != nil && d.open {
+		ui.Modal(c, &d.open, func() { a.openDirDialogView(c, d) })
+		if !d.open || d.sess == nil || d.sess.sftp == nil {
+			a.openDirDlg = nil
+		}
+	}
 	if q := a.replace; q != nil {
 		open := true
 		ui.Modal(c, &open, func() { a.replaceView(c, q) })

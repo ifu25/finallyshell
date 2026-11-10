@@ -1072,6 +1072,166 @@ func (msgs Messages) CopyPath() string {
 	return Catalog.Format(msgs.locale, "copyPath", nil)
 }
 
+// SortBy says "Sort by"
+// in the language the app shows.
+func SortBy() string { return In(i18n.Locale()).SortBy() }
+
+// SortBy says "Sort by"
+// in the language of msgs.
+func (msgs Messages) SortBy() string {
+	return Catalog.Format(msgs.locale, "sortBy", nil)
+}
+
+// SortAscending says "Ascending"
+// in the language the app shows.
+func SortAscending() string { return In(i18n.Locale()).SortAscending() }
+
+// SortAscending says "Ascending"
+// in the language of msgs.
+func (msgs Messages) SortAscending() string {
+	return Catalog.Format(msgs.locale, "sortAscending", nil)
+}
+
+// SortDescending says "Descending"
+// in the language the app shows.
+func SortDescending() string { return In(i18n.Locale()).SortDescending() }
+
+// SortDescending says "Descending"
+// in the language of msgs.
+func (msgs Messages) SortDescending() string {
+	return Catalog.Format(msgs.locale, "sortDescending", nil)
+}
+
+// OpenDirectory says "Open folder"
+// in the language the app shows.
+func OpenDirectory() string { return In(i18n.Locale()).OpenDirectory() }
+
+// OpenDirectory says "Open folder"
+// in the language of msgs.
+func (msgs Messages) OpenDirectory() string {
+	return Catalog.Format(msgs.locale, "openDirectory", nil)
+}
+
+// OpenDirectoryOrBookmarks says "Open folder/bookmarks…"
+// in the language the app shows.
+func OpenDirectoryOrBookmarks() string { return In(i18n.Locale()).OpenDirectoryOrBookmarks() }
+
+// OpenDirectoryOrBookmarks says "Open folder/bookmarks…"
+// in the language of msgs.
+func (msgs Messages) OpenDirectoryOrBookmarks() string {
+	return Catalog.Format(msgs.locale, "openDirectoryOrBookmarks", nil)
+}
+
+// AddPathToBookmarks says "Add path to bookmarks"
+// in the language the app shows.
+func AddPathToBookmarks() string { return In(i18n.Locale()).AddPathToBookmarks() }
+
+// AddPathToBookmarks says "Add path to bookmarks"
+// in the language of msgs.
+func (msgs Messages) AddPathToBookmarks() string {
+	return Catalog.Format(msgs.locale, "addPathToBookmarks", nil)
+}
+
+// Bookmarks says "Bookmarks"
+// in the language the app shows.
+func Bookmarks() string { return In(i18n.Locale()).Bookmarks() }
+
+// Bookmarks says "Bookmarks"
+// in the language of msgs.
+func (msgs Messages) Bookmarks() string {
+	return Catalog.Format(msgs.locale, "bookmarks", nil)
+}
+
+// OpenDirTitle says "Open Folder"
+// in the language the app shows.
+func OpenDirTitle() string { return In(i18n.Locale()).OpenDirTitle() }
+
+// OpenDirTitle says "Open Folder"
+// in the language of msgs.
+func (msgs Messages) OpenDirTitle() string {
+	return Catalog.Format(msgs.locale, "openDirTitle", nil)
+}
+
+// OpenDirPathLabel says "Open folder:"
+// in the language the app shows.
+func OpenDirPathLabel() string { return In(i18n.Locale()).OpenDirPathLabel() }
+
+// OpenDirPathLabel says "Open folder:"
+// in the language of msgs.
+func (msgs Messages) OpenDirPathLabel() string {
+	return Catalog.Format(msgs.locale, "openDirPathLabel", nil)
+}
+
+// SiteBookmarks says "Site bookmarks"
+// in the language the app shows.
+func SiteBookmarks() string { return In(i18n.Locale()).SiteBookmarks() }
+
+// SiteBookmarks says "Site bookmarks"
+// in the language of msgs.
+func (msgs Messages) SiteBookmarks() string {
+	return Catalog.Format(msgs.locale, "siteBookmarks", nil)
+}
+
+// SharedBookmarks says "Shared bookmarks"
+// in the language the app shows.
+func SharedBookmarks() string { return In(i18n.Locale()).SharedBookmarks() }
+
+// SharedBookmarks says "Shared bookmarks"
+// in the language of msgs.
+func (msgs Messages) SharedBookmarks() string {
+	return Catalog.Format(msgs.locale, "sharedBookmarks", nil)
+}
+
+// BookmarkAdd says "Add"
+// in the language the app shows.
+func BookmarkAdd() string { return In(i18n.Locale()).BookmarkAdd() }
+
+// BookmarkAdd says "Add"
+// in the language of msgs.
+func (msgs Messages) BookmarkAdd() string {
+	return Catalog.Format(msgs.locale, "bookmarkAdd", nil)
+}
+
+// BookmarkRemove says "Remove"
+// in the language the app shows.
+func BookmarkRemove() string { return In(i18n.Locale()).BookmarkRemove() }
+
+// BookmarkRemove says "Remove"
+// in the language of msgs.
+func (msgs Messages) BookmarkRemove() string {
+	return Catalog.Format(msgs.locale, "bookmarkRemove", nil)
+}
+
+// BookmarkShortcut says "Shortcut…"
+// in the language the app shows.
+func BookmarkShortcut() string { return In(i18n.Locale()).BookmarkShortcut() }
+
+// BookmarkShortcut says "Shortcut…"
+// in the language of msgs.
+func (msgs Messages) BookmarkShortcut() string {
+	return Catalog.Format(msgs.locale, "bookmarkShortcut", nil)
+}
+
+// BookmarkMoveUp says "Move up"
+// in the language the app shows.
+func BookmarkMoveUp() string { return In(i18n.Locale()).BookmarkMoveUp() }
+
+// BookmarkMoveUp says "Move up"
+// in the language of msgs.
+func (msgs Messages) BookmarkMoveUp() string {
+	return Catalog.Format(msgs.locale, "bookmarkMoveUp", nil)
+}
+
+// BookmarkMoveDown says "Move down"
+// in the language the app shows.
+func BookmarkMoveDown() string { return In(i18n.Locale()).BookmarkMoveDown() }
+
+// BookmarkMoveDown says "Move down"
+// in the language of msgs.
+func (msgs Messages) BookmarkMoveDown() string {
+	return Catalog.Format(msgs.locale, "bookmarkMoveDown", nil)
+}
+
 // SftpUnavailable says "SFTP unavailable: {error}"
 // in the language the app shows.
 func SftpUnavailable(error string) string { return In(i18n.Locale()).SftpUnavailable(error) }
