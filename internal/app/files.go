@@ -347,15 +347,18 @@ func (a *App) filePanel(c *ui.Context) {
 		return
 	}
 	f := &s.files
-	if c.Shortcut(ui.Ctrl, ui.KeyO) {
+	tableShortcut := func(mods ui.Modifiers, key ui.Key) bool {
+		return f.table.Shortcut(c, mods, key) || (!a.terminalLive() && c.Shortcut(mods, key))
+	}
+	if tableShortcut(ui.Ctrl, ui.KeyO) {
 		a.openOpenDirDialog(s)
 	}
-	if c.Shortcut(ui.Ctrl, ui.KeyB) && f.cwd != "" {
+	if tableShortcut(ui.Ctrl, ui.KeyB) && f.cwd != "" {
 		a.addBookmark(s, f.cwd)
 	}
 	for i := 1; i <= 9; i++ {
 		key := ui.Key(int(ui.Key1) + i - 1)
-		if c.Shortcut(ui.Ctrl, key) {
+		if tableShortcut(ui.Ctrl, key) {
 			sc := fmt.Sprintf("Ctrl+%d", i)
 			if bm := a.findBookmarkByShortcut(s, sc); bm != nil {
 				a.openDir(s, bm.Path)

@@ -197,6 +197,8 @@ func fullHost() *Host {
 		NoRememberPassword: true,
 		CreatedAt:          time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC),
 		MonitorIfaces:      []string{"eth0", "wg0"},
+		LastDir:            "/var/log",
+		Bookmarks:          []Bookmark{{Path: "/etc", Shortcut: "Ctrl+1"}},
 	}
 }
 

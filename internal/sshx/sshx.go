@@ -286,7 +286,7 @@ func Classify(err error) string {
 	switch {
 	case strings.Contains(msg, "unable to authenticate"):
 		return "auth"
-	case strings.Contains(msg, "connection refused"):
+	case strings.Contains(msg, "connection refused") || strings.Contains(msg, "actively refused"):
 		return "refused"
 	case strings.Contains(msg, "i/o timeout"):
 		return "timeout"

@@ -93,6 +93,7 @@ var (
 		"termBackgroundFit", "termBackgroundOpacity",
 		"keepManagerOpen",
 		"fileIconTheme", // only the themes every copy has: see portable
+		"fileSortColumn", "fileSortDescending", "sharedBookmarks",
 		"noFollowTerminalDir", "noAgentIcons",
 		"noCommandBar", "noCommandBarPaths", "noCommandBarHistory", "noCommandBarCommands", "noServerHistory",
 	}

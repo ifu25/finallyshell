@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -209,8 +210,23 @@ func (h *Host) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+var lastID atomic.Int64
+
+func nextID(prefix string) string {
+	for {
+		now := time.Now().UnixNano()
+		last := lastID.Load()
+		if now <= last {
+			now = last + 1
+		}
+		if lastID.CompareAndSwap(last, now) {
+			return fmt.Sprintf("%s%d", prefix, now)
+		}
+	}
+}
+
 // NewHostID returns an ID for a new host.
-func NewHostID() string { return fmt.Sprintf("h%d", time.Now().UnixNano()) }
+func NewHostID() string { return nextID("h") }
 
 // Folder groups hosts. Folders nest by Parent.
 type Folder struct {
@@ -240,7 +256,7 @@ func (f *Folder) UnmarshalJSON(data []byte) error {
 }
 
 // NewFolderID returns an ID for a new folder.
-func NewFolderID() string { return fmt.Sprintf("f%d", time.Now().UnixNano()) }
+func NewFolderID() string { return nextID("f") }
 
 // Store is the content of hosts.json: the saved hosts, deleted ones
 // included, and their folders, both in the order the user keeps them.
