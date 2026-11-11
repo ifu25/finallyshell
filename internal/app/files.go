@@ -64,7 +64,7 @@ func (f *fileState) init() {
 	f.row = -1
 	f.treeRow = -1
 	f.tree.Open.Add("/")
-	f.sort = ui.SortOrder{Column: "name"}
+	f.sort = ui.SortOrder{}
 	f.sortedBy = f.sort
 }
 
@@ -124,6 +124,9 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 				f.row = -1
 			}
 			f.cwd, f.pathEdit, f.entries = dir, dir, entries
+			if f.sort.Column == "" {
+				f.sort = a.fileSort()
+			}
 			f.sortEntries()
 			f.subdirs[dir] = dirNames(dir, f.entries)
 			if s.Host != nil && s.Host.LastDir != dir {
@@ -270,8 +273,20 @@ func (f *fileState) sortEntries() {
 	f.sortedBy = f.sort
 }
 
+// fileSort returns the last chosen file sort order from settings.
+func (a *App) fileSort() ui.SortOrder {
+	col := a.settings.FileSortColumn
+	if col == "" {
+		col = "name"
+	}
+	return ui.SortOrder{
+		Column:     col,
+		Descending: a.settings.FileSortDescending,
+	}
+}
+
 // sortFiles sorts the session's file entries and preserves the row index
-// of the chosen entry.
+// of the chosen entry. It also saves the sort order in settings.
 func (a *App) sortFiles(s *Session) {
 	f := &s.files
 	var selectedName string
@@ -284,13 +299,20 @@ func (a *App) sortFiles(s *Session) {
 			f.row = i
 		}
 	}
+	if a.settings.FileSortColumn != f.sort.Column || a.settings.FileSortDescending != f.sort.Descending {
+		a.settings.FileSortColumn = f.sort.Column
+		a.settings.FileSortDescending = f.sort.Descending
+		if a.saveSettings != nil {
+			a.saveSettings(a.settings)
+		}
+	}
 }
 
 // sortMenu builds the sort submenu in the context menu or toolbar button.
 func (a *App) sortMenu(m *ui.Menu, s *Session) {
 	f := &s.files
 	if f.sort.Column == "" {
-		f.sort = ui.SortOrder{Column: "name"}
+		f.sort = a.fileSort()
 	}
 	for _, col := range fileColumns() {
 		c := col
@@ -451,7 +473,7 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 func (a *App) fileTable(c *ui.Context, s *Session) {
 	f := &s.files
 	if f.sort.Column == "" {
-		f.sort = ui.SortOrder{Column: "name"}
+		f.sort = a.fileSort()
 	}
 	f.table.Sort = &f.sort
 	if f.sort != f.sortedBy {

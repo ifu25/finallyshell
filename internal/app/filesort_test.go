@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"finallyshell/internal/config"
 	"finallyshell/internal/remotefs"
 	"finallyshell/locales"
 
@@ -208,5 +209,67 @@ func TestFileSortToolbarMenu(t *testing.T) {
 
 	if s.files.sort.Column != "size" {
 		t.Fatalf("expected sort column to be size, got %s", s.files.sort.Column)
+	}
+}
+
+func TestFileSortPersistence(t *testing.T) {
+	a, p := testApp(t)
+	savedSettings := 0
+	a.saveSettings = func(config.Settings) error {
+		savedSettings++
+		return nil
+	}
+
+	// 1. First session: sort by size descending
+	s1 := demoSession(a, "srv1", "1.2.3.4")
+	s1.files.init()
+	s1.files.cwd = "/"
+	s1.files.entries = sampleFileEntries()
+	a.active = len(a.sessions) - 1
+
+	tt := ui.NewTester(a.View, 1280, 1000)
+	p.tt = tt
+	tt.Frame()
+
+	// Click Size header to sort by size ascending
+	tt.Click(locales.ColSize())
+	tt.Frame()
+
+	if a.settings.FileSortColumn != "size" || a.settings.FileSortDescending {
+		t.Fatalf("settings sort got col=%q desc=%v, want size/false", a.settings.FileSortColumn, a.settings.FileSortDescending)
+	}
+
+	// Click Size header again to toggle descending
+	tt.Click(locales.ColSize())
+	tt.Frame()
+
+	if a.settings.FileSortColumn != "size" || !a.settings.FileSortDescending {
+		t.Fatalf("settings sort got col=%q desc=%v, want size/true", a.settings.FileSortColumn, a.settings.FileSortDescending)
+	}
+	if savedSettings == 0 {
+		t.Fatalf("expected settings to be saved")
+	}
+
+	// 2. Open a new session: should automatically inherit the remembered sort order (size descending)
+	h2 := &config.Host{ID: "srv2", Name: "Server 2", Addr: "5.6.7.8", User: "root", Auth: config.AuthPassword}
+	a.hosts.Add(h2)
+	a.passwords[h2.ID] = "secret"
+	a.openSession(h2)
+	s2 := a.current()
+	if s2 == nil || s2 == s1 {
+		t.Fatalf("expected new current session")
+	}
+
+	if s2.files.sort.Column != "size" || !s2.files.sort.Descending {
+		t.Fatalf("new session sort order got %+v, want size/descending", s2.files.sort)
+	}
+
+	// Load entries into s2: verify entries get sorted by size descending
+	s2.files.cwd = "/"
+	s2.files.entries = sampleFileEntries()
+	s2.files.sortEntries()
+	wantDesc := []string{"bin", "docs", "apple.png", "zebra.txt", "middle.log"}
+	if got := entryNames(s2.files.entries); !slices.Equal(got, wantDesc) {
+		t.Fatalf("entries in new session got %v, want %v", got, wantDesc)
 	}
 }

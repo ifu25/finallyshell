@@ -244,6 +244,10 @@ func (a *App) connect(s *Session, secret string) {
 				return
 			}
 			s.sftp = sc
+			if s.files.sort.Column == "" {
+				s.files.sort = a.fileSort()
+				s.files.sortedBy = s.files.sort
+			}
 			a.openDir(s, targetDir)
 		})
 	}()

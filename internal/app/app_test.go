@@ -97,6 +97,8 @@ func demoSession(a *App, name, addr string) *Session {
 	h := &config.Host{ID: config.NewHostID(), Name: name, Addr: addr, User: "root", Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	s := newSession(h)
+	s.files.sort = a.fileSort()
+	s.files.sortedBy = s.files.sort
 	s.panes.reset(newPane()) // its terminal, without one until a test gives it (setTerm)
 	s.status, s.ip = statusConnected, addr
 	hist := func(base float64) []float64 {

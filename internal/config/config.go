@@ -224,6 +224,11 @@ type Settings struct {
 	// goes to it (the toggle in the panel's toolbar).
 	NoFollowTerminalDir bool `json:"noFollowTerminalDir,omitempty"`
 
+	// FileSortColumn is the column last chosen to sort files by in the file manager.
+	FileSortColumn string `json:"fileSortColumn,omitempty"`
+	// FileSortDescending is whether files were last sorted descending.
+	FileSortDescending bool `json:"fileSortDescending,omitempty"`
+
 	// SharedBookmarks are bookmarked directories shared across all hosts.
 	// A pointer keeps Settings comparable.
 	SharedBookmarks *[]Bookmark `json:"sharedBookmarks,omitempty"`

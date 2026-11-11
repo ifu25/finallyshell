@@ -62,6 +62,8 @@ func (a *App) selectedNewTab() *Session {
 // password or passphrase, and selects it.
 func (a *App) fillTab(tab *Session, h *config.Host, secret string) {
 	tab.Host = h
+	tab.files.sort = a.fileSort()
+	tab.files.sortedBy = tab.files.sort
 	a.active = slices.Index(a.sessions, tab)
 	a.connect(tab, secret)
 }

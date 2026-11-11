@@ -482,6 +482,8 @@ func (a *App) openSessionIn(tab *Session, h *config.Host) {
 		return
 	}
 	s := newSession(h)
+	s.files.sort = a.fileSort()
+	s.files.sortedBy = s.files.sort
 	a.sessions = append(a.sessions, s)
 	if !a.settings.NoAutoSelectTab || a.current() == nil {
 		a.active = len(a.sessions) - 1
