@@ -11,6 +11,8 @@
   <a href="https://github.com/TooonyChen/finallyshell/actions/workflows/ci.yml"><img src="https://github.com/TooonyChen/finallyshell/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows, Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue" alt="License"></a>
+  <br>
+  <a href="https://awesomemygo.dev/apps/finallyshell"><img src="https://awesomemygo.dev/badge.svg" alt="Listed on Awesome MyGo"></a>
 </p>
 
 <p align="center">
@@ -40,6 +42,8 @@ Download the latest build from [Releases](https://github.com/TooonyChen/finallys
 | Other Linux (x64) | `finallyshell-<version>-linux-amd64.tar.gz`; `sh install.sh` installs it in `~/.local` |
 | Debian, Ubuntu (ARM64) | `finallyshell_<version>_arm64.deb` |
 | Other Linux (ARM64) | `finallyshell-<version>-linux-arm64.tar.gz`; `sh install.sh` installs it in `~/.local` |
+
+To try what's on main before it's released, every merge also publishes a preview build on the [Releases](https://github.com/TooonyChen/finallyshell/releases) page, marked Pre-release. Installed apps don't update to previews; download them by hand.
 
 The macOS app isn't notarized by Apple yet, so macOS blocks it the first time you open it. After dragging it to Applications, run:
 
@@ -121,7 +125,7 @@ Files and folders get icons from VS Code icon themes. Material Icon Theme and Se
 
 Pick a font, size, line height and weight, with or without ligatures, any of the hundreds of color schemes Ghostty ships, and an optional background image. Changes apply to open terminals at once. The terminal also has find (<kbd>Cmd</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>), full screen, copy on select, a choice of what right-click does, and links you can open with <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+click.
 
-Split a session's terminal into panes, as in Ghostty or Windows Terminal: <kbd>Cmd</kbd>+<kbd>D</kbd> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd>) opens another shell on the same server beside the focused one, <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>-</kbd>) one under it, on the same connection, with no new login. Click a pane or use <kbd>Cmd</kbd>+<kbd>Option</kbd>+arrows (<kbd>Alt</kbd>+arrows) to move between them, drag the dividers, zoom one pane to fill the terminal, and close it with <kbd>Cmd</kbd>+<kbd>W</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd>). The command bar and the Commands tab send to the focused pane, and the file panel follows its folder.
+Split a session's terminal into panes, as in Ghostty or Windows Terminal: <kbd>Cmd</kbd>+<kbd>D</kbd> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd>) opens another shell on the same server beside the focused one, <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>-</kbd>) one under it, on the same connection, with no new login; the Split button at the end of the command bar has these in a menu, with zoom, equalize and close. Click a pane or use <kbd>Cmd</kbd>+<kbd>Option</kbd>+arrows (<kbd>Alt</kbd>+arrows) to move between them, drag the dividers, zoom one pane to fill the terminal, and close it with <kbd>Cmd</kbd>+<kbd>W</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd>). The command bar and the Commands tab send to the focused pane, and the file panel follows its folder.
 
 Under the terminal is FinalShell's command bar: type a command and Enter sends it to the shell. <kbd>Tab</kbd> lists the server's folder for the path you are typing, in columns, or the commands on its PATH for the first word; <kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>H</kbd> or its History button lists the commands you sent to that host before, and those in its shell history, and <kbd>←</kbd> <kbd>→</kbd> pick one word out of a command. Don't need it? Turn it, or any part of it, off in Options › Terminal › Command bar.
 
@@ -143,6 +147,7 @@ Servers whose locale isn't UTF-8 work too: the terminal converts GBK, GB18030, B
 ### And also
 
 - Need a shell on your own computer? The terminal button next to "+" opens a local terminal tab, with the same terminal, command bar and quick commands; Options › Terminal chooses its program (WSL, PowerShell, fish...).
+- Keys in Bitwarden, 1Password or `ssh-agent`? Choose "SSH agent" as a host's authentication and it logs in with the agent's keys, no key file on disk; Options › General sets the agent's address.
 - Running Claude Code, Codex, Gemini CLI or another coding agent? Its logo shows on the session tab while it runs, so tabs to the same server are easy to tell apart.
 - English and Simplified Chinese, following the system language or chosen in Options.
 - Light and dark appearance, following the system or chosen in Options.

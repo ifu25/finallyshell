@@ -404,8 +404,8 @@ opens one in that tab. There is no default shortcut.
   icon on the tab is not shown.
 - Send to: a local terminal is not in "All sessions", so a command meant
   for every server does not also run on this computer, even when sent
-  from the local terminal's own command bar or Commands tab: then it goes
-  to the servers only. "Choose sessions…" lists it with its computer
+  from the local terminal's own Commands tab: then it goes to the servers
+  only. "Choose sessions…" lists it with its computer
   icon, to check it like any session. "Current session" sends to it
   while it is the tab shown.
 - When the program exits the tab says "Exited", and Reconnect, a
@@ -866,13 +866,35 @@ on the left and OK and Cancel at the bottom.
 ### SSH connection
 
 - Name, Host, Port, Notes (several lines).
-- Method (Password or Private key), User, then either Password, or the
-  Private key file ("Browse…" chooses it) and its Passphrase.
+- Method (Password, Private key or SSH agent), User, then either
+  Password, or the Private key file ("Browse…" chooses it) and its
+  Passphrase.
 - "Remember password" ("Remember passphrase" for a private key), on by
   default.
 - "Enable exec channel (server monitor)".
 
 Errors are shown under the field they belong to.
+
+With **SSH agent**, the host logs in with the keys an SSH agent holds
+(Bitwarden, 1Password, KeePassXC, OpenSSH's `ssh-agent`, the Windows
+OpenSSH agent service), so no key file is needed. Only the user is asked:
+the key file, passphrase, password and "Remember" fields are hidden, and
+nothing is kept in the credential store. The line "SSH agent: Uses the
+address in Options › General" has a **Check** button, which lists the
+agent's keys (type, SHA256 fingerprint, comment) without logging in;
+listing asks the agent for no approval. Connecting tries the agent's keys
+one after the other, as OpenSSH does, until the server accepts one. An
+agent such as Bitwarden asks the user to approve each signature, and the
+connection waits for that answer however long it takes. The agent's
+connection stays open while logging in and is closed once logged in. A
+jump host can log in with the agent too; each hop logs in its own way.
+
+When it fails, the bar over the terminal says why, with an "SSH agent
+settings" button that opens Options › General: no agent at the address
+(naming it, or saying that `SSH_AUTH_SOCK` is not set), the agent has no
+keys, the server refused every key in the agent, or the agent did not
+sign (the user denied it). No password prompt opens. Agent forwarding
+(`ssh -A`) is not supported.
 
 <a id="terminal-page"></a>
 
@@ -1076,11 +1098,14 @@ connection, a new channel on it: no new login. A pane of a
   opens a pane right of the focused one, Split down (Cmd+Shift+D,
   Alt+Shift+-) one under it, and the new pane takes the focus. The new
   shell has the same terminal type, keys and encoding as the first. Panes
-  split again, in either direction. The session row's context menu has
-  the same items, with Zoom this pane, Equalize panes and Close this
-  pane. A right-click in the terminal opens the terminal's own menu (Copy,
-  Paste, Select All, Clear): MyGo's terminal builds it, and the app
-  cannot add to it.
+  split again, in either direction. The session row's context menu and
+  the Split button at the end of the [command bar](#command-bar) have
+  the same items, with Zoom this pane, Equalize panes, Move pane and
+  Close this pane, which act on the focused pane; with one pane, all but
+  the two splits are disabled. An item chosen from the button leaves the
+  keyboard in the focused pane's terminal. A right-click in the terminal
+  opens the terminal's own menu (Copy, Paste, Select All, Clear): MyGo's
+  terminal builds it, and the app cannot add to it.
 - **Focus**: the focused pane has a blue border, the others are dimmed a
   little. A click in a pane focuses it (the click also goes to its
   terminal, so selecting and programs that take the mouse work as
@@ -1090,6 +1115,21 @@ connection, a new channel on it: no new login. A pane of a
   60 high a pane, and a double click on a divider shares its room
   equally. Equalize panes in the row's menu gives every pane the same
   room.
+- **Moving**: with two panes or more, hovering near the middle of a
+  pane's top edge shows a small grip. Drag it onto another pane: that
+  pane shows four drop zones (left, right, top, bottom), the side nearest
+  the pointer lit up, and dropping splits it on that side with the pane
+  dragged, whose sibling takes the room it leaves. The shell, its output
+  and the folder the file panel follows stay with the pane: only the
+  layout changes. A card of the pane (its number, title and last line)
+  follows the pointer; Esc gives the drag up, and a drop on the pane
+  itself, or on the side of its neighbor it is already on, changes
+  nothing. Only the grip takes the press: a drag anywhere else in a pane
+  selects text, and a program that takes the mouse gets clicks beside the
+  grip. There is no grip while a pane is zoomed or its find bar is open.
+  The row's menu has Move pane, whose items swap the focused pane with
+  the one on the left, right, above or below; the Shortcuts page has the
+  same four actions, with no keys by default.
 - **Zoom**: Zoom this pane (Cmd+Shift+Enter, Ctrl+Shift+X elsewhere)
   shows the focused pane alone in the terminal area; the key again, or
   moving the focus, shows them all.
@@ -1107,7 +1147,8 @@ connection, a new channel on it: no new login. A pane of a
 - **What follows the focused pane**: the command bar (its placeholder says
   "Sends to the focused pane"), the [Commands tab](#commands-tab) and the
   [command editor](#command-editor) send to the focused pane's shell;
-  "All sessions" sends once to each session, to its focused pane. The file
+  "All sessions", in the Commands tab, sends once to each session, to its
+  focused pane. The file
   panel follows the focused pane's folder, and goes to it as the focus
   moves (see [Following the terminal's folder](#following-the-terminals-folder));
   the row shows the coding agent of the focused pane's shell; the find bar
@@ -1119,10 +1160,10 @@ connection, a new channel on it: no new login. A pane of a
 ### Command bar
 
 Under the terminal is a one-line command bar, as FinalShell's command
-input box: a terminal icon, the input, without placeholder text, and a
-"History" button at its end. It is on by default; Options › Terminal ›
-Command bar turns it off, or any of its popups, and lists its keys (see
-[Terminal › Command bar](#terminal--command-bar)).
+input box: a terminal icon, the input, without placeholder text, a
+"History" button and a Split button at its end. It is on by default;
+Options › Terminal › Command bar turns it off, or any of its popups,
+and lists its keys (see [Terminal › Command bar](#terminal--command-bar)).
 
 - Enter sends what the bar holds to the shell, followed by a carriage
   return, as if it had been typed in the terminal (through the session's
@@ -1174,13 +1215,16 @@ Command bar turns it off, or any of its popups, and lists its keys (see
   the commands of the server's `~/.bash_history` and `~/.zsh_history`,
   read over SFTP once per connection, so commands typed in the terminal
   show up too (bash writes its history file when the shell exits).
-- The button between the input and "History" chooses where Enter
-  sends: the current session (the button shows only its icon), all
-  sessions ("All (5)") or the sessions chosen ("3 sessions"). It is the
-  same send target as the Commands tab's "Send to" (see
-  [Commands tab](#commands-tab)), and the line goes to each session as
-  it would to one: its encoding, its folder following, its host's
-  history.
+- Enter sends to this session only, to its focused pane while it is
+  split, whatever the Commands tab's "Send to" is set to, and never asks
+  first. A command for several sessions is sent from the
+  [Commands tab](#commands-tab) or its [command editor](#command-editor).
+- The Split button, after "History" (an icon of a square split in two),
+  opens the panes' menu above the bar: Split right, Split down, Zoom
+  this pane, Equalize panes, Move pane and Close this pane, with their
+  keys, the same items as the session row's menu (see [Splits](#splits)).
+  They act on the focused pane. It is disabled while the session is
+  connecting or disconnected.
 - Esc closes the popup; Esc again gives the keyboard back to the
   terminal. "Focus command bar" (Ctrl+Shift+L, Cmd+Shift+L on macOS)
   moves the keyboard to the bar and back.
@@ -1892,9 +1936,9 @@ and kept in `quickcommands.json` (see
   buttons send (while the [command editor](#command-editor) shows, the
   one beside its Send, which sets the same target, takes its place): "Current session" (the default), "All sessions", every
   session that is connected, or "Choose sessions…", a popover with a
-  check box for each session, with its status dot and name. The command
-  bar's target button sets the same target. While it is not the current
-  session, both are in the warning color.
+  check box for each session, with its status dot and name. While it is
+  not the current session, it is in the warning color. The command bar
+  does not follow it: it always sends to its own session.
   - Each session gets the command once (a panel row is its session, not
     another one). New tabs and sessions that are not connected are
     skipped; the others still get it.
@@ -1963,8 +2007,8 @@ lines in and send them, without saving them as a quick command first.
     host's history), each followed by a carriage return.
     Lines are sent as they are, control characters included, as a quick
     command's are. Empty lines at the end are left out.
-  - "Send to" is the same target as the toolbar's and the command bar's
-    (see above): its warning color, its question before the first send
+  - "Send to" is the same target as the toolbar's (see above): its
+    warning color, its question before the first send
     to a new target, and each connected session getting the text once.
   - "Options" has "Press Enter after each line" (on by default; off, the
     last line waits at the prompt, and the terminal takes the keyboard
@@ -1997,8 +2041,8 @@ The gear button next to the "Sessions" title at the bottom left opens the
 Options window. As in FinalShell, it has a tree of pages on the left and
 the page on the right. Every option is saved to `settings.json` as soon as
 it changes, and takes effect at once, except for the two Mouse options
-noted below and the keepalive interval, which applies to connections made
-after the change.
+noted below and the keepalive interval and SSH agent address, which
+apply to connections made after the change.
 
 The terminal appearance pages are described under
 [Appearance](#appearance-font-color-scheme-background-image), and the
@@ -2030,6 +2074,17 @@ file icon theme page under [File icon themes](#file-icon-themes).
 - Connections: "Send a keepalive every N seconds", 30 by default, 0 to
   turn keepalives off, up to 3600. See
   [Sessions and tabs](#sessions-and-tabs). Saved as `keepAliveSeconds`.
+- Connections: "SSH agent address", the agent that hosts logging in with
+  [SSH agent](#ssh-connection) use, with a **Check** button that lists its
+  keys. Empty uses the default: `SSH_AUTH_SOCK` on macOS and Linux,
+  `\\.\pipe\openssh-ssh-agent` on Windows. A table under it lists common
+  addresses: Bitwarden `~/.bitwarden-ssh-agent.sock`, 1Password
+  `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock`,
+  Windows `\\.\pipe\openssh-ssh-agent` (Bitwarden's Windows agent uses it
+  too). A Unix socket's path may start with `~`. An app opened from the
+  macOS Dock does not get variables set in `.zshrc`, so an agent set up
+  there must be entered here. Saved as `sshAgent`, for this computer only
+  (not synced).
 - Updates: the version running, "Check for Updates…", "Check for updates
   automatically" (on by default) and the newer version a check found, or
   why this copy cannot update itself; see [Updates](#updates).
@@ -2169,7 +2224,7 @@ Keys the shell needs cannot be used, and the dialog says why in red:
 Exceptions: "Switch to tab 1–9" may use Alt with the digits (readline's
 numeric arguments are rarely used, and GNOME Terminal does the same),
 "Terminal: reconnect" may use any key (it only acts while the session is
-disconnected and there is no shell), and the panes' actions (split, focus)
+disconnected and there is no shell), and the panes' actions (split, focus, move)
 may use Alt with any key, as Windows Terminal's do, with a warning in
 yellow that the shell no longer gets the key while the action takes it.
 
@@ -2194,7 +2249,8 @@ are `copy`, `paste`, `find`, `fullScreen`, `reconnect`, `previousTab`,
 `nextTab`, `closeTab`, `connectionManager`, `newTab`, `switchTab` (whose
 value looks like `"Alt+1-9"`), `focusCommandBar`, `switchLeftPanel`,
 `toggleBottomPanel`, `splitRight`, `splitDown`, `zoomPane`,
-`focusPaneLeft`, `focusPaneRight`, `focusPaneUp` and `focusPaneDown`. `Super` is Cmd on macOS, and `none` means no
+`focusPaneLeft`, `focusPaneRight`, `focusPaneUp`, `focusPaneDown`,
+`movePaneLeft`, `movePaneRight`, `movePaneUp` and `movePaneDown`. `Super` is Cmd on macOS, and `none` means no
 key. A key that is missing or cannot be read has its default. Option as Alt
 is `optionAsAlt`.
 
