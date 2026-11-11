@@ -4386,6 +4386,16 @@ func (msgs Messages) RightClickMenu() string {
 	return Catalog.Format(msgs.locale, "rightClickMenu", nil)
 }
 
+// Paste says "Paste"
+// in the language the app shows.
+func Paste() string { return In(i18n.Locale()).Paste() }
+
+// Paste says "Paste"
+// in the language of msgs.
+func (msgs Messages) Paste() string {
+	return Catalog.Format(msgs.locale, "paste", nil)
+}
+
 // RightClickPaste says "Paste"
 // in the language the app shows.
 func RightClickPaste() string { return In(i18n.Locale()).RightClickPaste() }

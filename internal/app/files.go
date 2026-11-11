@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"path"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -347,26 +348,12 @@ func (a *App) filePanel(c *ui.Context) {
 		return
 	}
 	f := &s.files
-	tableShortcut := func(mods ui.Modifiers, key ui.Key) bool {
-		return f.table.Shortcut(c, mods, key) || (!a.terminalLive() && c.Shortcut(mods, key))
+	pasteKey := ui.Ctrl
+	if runtime.GOOS == "darwin" {
+		pasteKey = ui.Super
 	}
-	if tableShortcut(ui.Ctrl, ui.KeyO) {
-		a.openOpenDirDialog(s)
-	}
-	if tableShortcut(ui.Ctrl, ui.KeyB) && f.cwd != "" {
-		a.addBookmark(s, f.cwd)
-	}
-	for i := 1; i <= 9; i++ {
-		key := ui.Key(int(ui.Key1) + i - 1)
-		if tableShortcut(ui.Ctrl, key) {
-			sc := fmt.Sprintf("Ctrl+%d", i)
-			if bm := a.findBookmarkByShortcut(s, sc); bm != nil {
-				a.openDir(s, bm.Path)
-				break
-			}
-		}
-	}
-	ui.Column(c.Key(s.ID)).Grow(1).Children(func() {
+	panel := ui.Column(c.Key(s.ID)).Grow(1)
+	panel.Children(func() {
 		ui.Row(c).Padding(4, 8).Gap(4).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
 			if ui.TextInput(c, &f.pathEdit).Grow(1).Submitted() {
 				a.openDir(s, f.pathEdit)
@@ -423,6 +410,15 @@ func (a *App) filePanel(c *ui.Context) {
 		split := ui.Split(c, &a.treeWidth, func() { a.dirTree(c, s) }, func() { a.fileTable(c, s) }).SplitReset(defaultTreeWidth).Grow(1)
 		a.splitMoved(c, split, &a.treeWidth, treeLimits)
 	})
+	if panel.Shortcut(pasteKey, ui.KeyV) && f.cwd != "" {
+		a.pasteFiles(c, s, f.cwd)
+	}
+	if panel.Shortcut(ui.Ctrl, ui.KeyO) {
+		a.openOpenDirDialog(s)
+	}
+	if panel.Shortcut(ui.Ctrl, ui.KeyB) && f.cwd != "" {
+		a.addBookmark(s, f.cwd)
+	}
 }
 
 // dropZone makes e take files dropped from the system's file manager, to
@@ -471,9 +467,24 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 			a.openDir(s, dir)
 		}
 	}
+	pasteKey := ui.Ctrl
+	if runtime.GOOS == "darwin" {
+		pasteKey = ui.Super
+	}
+	if f.tree.List.Shortcut(c, pasteKey, ui.KeyV) {
+		targetDir := f.cwd
+		if dir := f.tree.Item(f.treeRow); dir != "" {
+			targetDir = dir
+		}
+		a.pasteFiles(c, s, targetDir)
+	}
 }
 
 func (a *App) fileTable(c *ui.Context, s *Session) {
+	pasteKey := ui.Ctrl
+	if runtime.GOOS == "darwin" {
+		pasteKey = ui.Super
+	}
 	f := &s.files
 	if f.sort.Column == "" {
 		f.sort = a.fileSort()
@@ -540,6 +551,25 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 		rename := f.table.Shortcut(c, 0, ui.KeyF2)
 		del := f.table.Shortcut(c, 0, ui.KeyDelete)
 		del = f.table.Shortcut(c, ui.Cmd, ui.KeyBackspace) || del
+		if f.table.Shortcut(c, pasteKey, ui.KeyV) && f.cwd != "" {
+			a.pasteFiles(c, s, f.cwd)
+		}
+		if f.table.Shortcut(c, ui.Ctrl, ui.KeyO) {
+			a.openOpenDirDialog(s)
+		}
+		if f.table.Shortcut(c, ui.Ctrl, ui.KeyB) && f.cwd != "" {
+			a.addBookmark(s, f.cwd)
+		}
+		for i := 1; i <= 9; i++ {
+			key := ui.Key(int(ui.Key1) + i - 1)
+			if f.table.Shortcut(c, ui.Ctrl, key) {
+				sc := fmt.Sprintf("Ctrl+%d", i)
+				if bm := a.findBookmarkByShortcut(s, sc); bm != nil {
+					a.openDir(s, bm.Path)
+					break
+				}
+			}
+		}
 		if e, ok := f.entry(f.chosenNames()); ok && rename {
 			a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
 		}
@@ -557,6 +587,9 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 			a.downloadMenuItems(m, s, names)
 			m.Separator()
 			a.uploadMenuItems(m, s, f.cwd)
+			if m.Item(locales.Paste()).Shortcut(pasteKey, ui.KeyV).Disabled(f.cwd == "").Chosen() {
+				a.pasteFiles(c, s, f.cwd)
+			}
 			m.Separator()
 			if m.Item(locales.NewFolder()).Chosen() {
 				a.askNew(s, f.cwd, opMkdir)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"runtime"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -316,6 +317,13 @@ func (a *App) treeMenu(c *ui.Context, m *ui.Menu, s *Session, dir string) {
 	}
 	m.Separator()
 	a.uploadMenuItems(m, s, dir)
+	pasteKey := ui.Ctrl
+	if runtime.GOOS == "darwin" {
+		pasteKey = ui.Super
+	}
+	if m.Item(locales.Paste()).Shortcut(pasteKey, ui.KeyV).Chosen() {
+		a.pasteFiles(c, s, dir)
+	}
 	if dir != "/" && m.Item(locales.DownloadAsArchive()).Chosen() {
 		a.downloadDirArchive(s, dir)
 	}

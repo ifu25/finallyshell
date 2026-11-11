@@ -581,6 +581,7 @@
   "optionCopyOnSelectNote": "Text you select with the mouse is copied to the clipboard.",
   "mouseRightClick": "Right click",
   "rightClickMenu": "Show the context menu",
+  "paste": "Paste",
   "rightClickPaste": "Paste",
   "rightClickCopy": "Copy the selection",
   "rightClickCopyOrPaste": "Copy if text is selected, else paste",

@@ -431,6 +431,7 @@
   "optionCopyOnSelectNote": "用鼠标选中的文字自动复制到剪贴板。",
   "mouseRightClick": "右键",
   "rightClickMenu": "显示右键菜单",
+  "paste": "粘贴",
   "rightClickPaste": "粘贴",
   "rightClickCopy": "复制选中的文字",
   "rightClickCopyOrPaste": "有选中的文字时复制，没有时粘贴",
