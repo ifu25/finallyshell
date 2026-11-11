@@ -15,7 +15,7 @@ func readFixture(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(data)
+	return strings.ReplaceAll(string(data), "\r\n", "\n")
 }
 
 // group is the row of snap whose title is title.

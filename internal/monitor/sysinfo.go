@@ -78,6 +78,9 @@ var ErrSysInfoOutput = errors.New("the server did not run the script")
 // ReadSysInfo runs the script once over a new exec channel of client, and
 // stops it when ctx ends.
 func ReadSysInfo(ctx context.Context, client *ssh.Client) (SysInfo, error) {
+	if getCachedOS(client) == OSTypeWindows {
+		return readWindowsSysInfo(ctx, client)
+	}
 	s, err := client.NewSession()
 	if err != nil {
 		return SysInfo{}, err
@@ -93,6 +96,9 @@ func ReadSysInfo(ctx context.Context, client *ssh.Client) (SysInfo, error) {
 		return SysInfo{}, err
 	}
 	if err := s.Start("sh -s"); err != nil {
+		if DetectOS(ctx, client) == OSTypeWindows {
+			return readWindowsSysInfo(ctx, client)
+		}
 		return SysInfo{}, err
 	}
 	data, rerr := io.ReadAll(io.LimitReader(out, 1<<20))
@@ -102,6 +108,9 @@ func ReadSysInfo(ctx context.Context, client *ssh.Client) (SysInfo, error) {
 	}
 	text := string(data)
 	if !strings.Contains(text, sysInfoMark+"end---") {
+		if (werr != nil || text == "") && DetectOS(ctx, client) == OSTypeWindows {
+			return readWindowsSysInfo(ctx, client)
+		}
 		switch {
 		case rerr != nil:
 			return SysInfo{}, rerr
@@ -110,6 +119,7 @@ func ReadSysInfo(ctx context.Context, client *ssh.Client) (SysInfo, error) {
 		}
 		return SysInfo{}, ErrSysInfoOutput
 	}
+	setCachedOS(client, OSTypeLinux)
 	return ParseSysInfo(text), nil
 }
 

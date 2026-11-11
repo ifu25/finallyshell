@@ -81,11 +81,16 @@ func Run(ctx context.Context, client *ssh.Client, interval time.Duration, publis
 
 // run is Run, with each read of the stats given timeout.
 func run(ctx context.Context, client *ssh.Client, interval, timeout time.Duration, publish func(Stats)) {
+	if getCachedOS(client) == OSTypeWindows {
+		runWindows(ctx, client, interval, timeout, publish)
+		return
+	}
 	var (
 		st        Stats
 		prevIdle  uint64
 		prevTotal uint64
 		net       netState
+		checkedOS bool
 	)
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
@@ -100,6 +105,7 @@ func run(ctx context.Context, client *ssh.Client, interval, timeout time.Duratio
 		if out, err := runOutput(client, statsScript, timeout); err == nil {
 			parts := strings.Split(out, sep+"\n")
 			if len(parts) >= 7 {
+				setCachedOS(client, OSTypeLinux)
 				st.OK = true
 				st.Uptime = parseUptime(parts[0])
 				st.Load = parseLoad(parts[1])
@@ -112,6 +118,12 @@ func run(ctx context.Context, client *ssh.Client, interval, timeout time.Duratio
 				net.update(&st, parts[4], time.Now())
 				st.Disks = parseDisks(parts[5])
 				st.Procs = parseProcs(parts[6])
+			}
+		} else if !checkedOS && !errors.Is(err, errScriptTimeout) {
+			checkedOS = true
+			if DetectOS(ctx, client) == OSTypeWindows {
+				runWindows(ctx, client, interval, timeout, publish)
+				return
 			}
 		}
 		publish(cloneStats(st))

@@ -14,7 +14,7 @@ func readSample(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(data)
+	return strings.ReplaceAll(string(data), "\r\n", "\n")
 }
 
 func TestParseSysInfoSamples(t *testing.T) {
