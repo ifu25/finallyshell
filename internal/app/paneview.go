@@ -690,7 +690,7 @@ func paneBadge(c *ui.Context, s *Session, active bool) {
 	n := s.panes.count()
 	fg, bg := theme.TextMuted, theme.Border.Alpha(0.6)
 	if active {
-		fg, bg = theme.AccentText, theme.AccentText.Alpha(0.22)
+		fg, bg = theme.Accent, theme.Accent.Alpha(0.14)
 	}
 	label := locales.PaneCount(n)
 	ui.Row(c.Key("panes")).Gap(3).AlignItems(ui.Center).Padding(1, 5).Radius(8).Background(bg).Shrink(0).

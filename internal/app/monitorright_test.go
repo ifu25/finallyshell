@@ -50,23 +50,26 @@ func TestMonitorOnRight(t *testing.T) {
 	if r := find(t, tt, webIP); r.X > a.sideWidth {
 		t.Fatalf("monitor at %+v at the start", r)
 	}
-	listY := find(t, tt, "db-1").Y
+	connY := find(t, tt, locales.ConnectionsPage()).Y
 	pct := a.monitorPct
 	moveMonitor(t, tt, locales.MoveMonitorRight(), locales.MoveMonitorLeft())
 	if !a.monitorOnRight() || config.LoadSettings().MonitorSide != config.PanelRight {
 		t.Fatalf("side %q, saved %q", a.monitorSide, config.LoadSettings().MonitorSide)
 	}
 	left := winW - a.rightWidth
-	if r := find(t, tt, webIP); r.X < left || r.Y > 40 {
+	if r := find(t, tt, webIP); r.X < left || r.Y < 25 || r.Y > 80 {
 		t.Errorf("monitor at %+v; the column starts at %v", r, left)
 	}
 	// Full height: the disks, its last part, show near the top half.
 	if r := find(t, tt, locales.DiskPath()); r.X < left {
 		t.Errorf("disks at %+v", r)
 	}
-	// The session list takes the left column.
-	if r := find(t, tt, "db-1"); r.X > a.sideWidth || r.Y >= listY || r.Y > 120 {
-		t.Errorf("db-1 at %+v, was at y %v", r, listY)
+	// The connections panel takes the left column, while the tabs stay at the top.
+	if r := find(t, tt, locales.ConnectionsPage()); r.X > a.sideWidth || r.Y >= connY || r.Y > 40 {
+		t.Errorf("Connections at %+v, was at y %v", r, connY)
+	}
+	if r := tabBounds(t, tt, "db-1"); r.X < a.sideWidth || r.Y > 40 {
+		t.Errorf("db-1 tab at %+v", r)
 	}
 	// The terminal over the panel, left of the column.
 	if r := find(t, tt, locales.TabFiles()); r.X > left || r.Y < 300 {
@@ -119,8 +122,8 @@ func TestMonitorOnRight(t *testing.T) {
 	if r := find(t, tt, webIP); r.X > a.sideWidth {
 		t.Errorf("monitor back at %+v", r)
 	}
-	if r := find(t, tt, "db-1"); r.Y != listY {
-		t.Errorf("db-1 back at %+v, was at y %v", r, listY)
+	if r := find(t, tt, locales.ConnectionsPage()); r.Y != connY {
+		t.Errorf("Connections back at %+v, was at y %v", r, connY)
 	}
 	if cols, rows := web.term().Size(); cols != cols0 || rows != rows0 {
 		t.Errorf("terminal %dx%d back, %dx%d before", cols, rows, cols0, rows0)
@@ -138,7 +141,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	cols0, rows0 := web.term().Size()
 	left := winW - a.rightWidth
 	ip, files := find(t, tt, webIP), find(t, tt, locales.TabFiles())
-	if ip.X < left || ip.Y > 40 {
+	if ip.X < left || ip.Y < 25 || ip.Y > 80 {
 		t.Errorf("monitor at %+v", ip)
 	}
 	// The panel starts at rightMonitorPct of the height.
@@ -208,7 +211,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	if r := find(t, tt, locales.ShowPanel()); r.X < left || r.Y < 780 {
 		t.Errorf("Show panel at %+v", r)
 	}
-	if r := find(t, tt, webIP); r.X < left || r.Y > 40 {
+	if r := find(t, tt, webIP); r.X < left || r.Y < 25 || r.Y > 80 {
 		t.Errorf("monitor at %+v", r)
 	}
 	if cols, rows := web.term().Size(); cols != cols0 || rows != rows0 {

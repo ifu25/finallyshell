@@ -162,9 +162,6 @@ func sessionMark(c *ui.Context, s *Session, active bool) {
 		return
 	}
 	color := s.statusColor(theme)
-	if active {
-		color = theme.AccentText
-	}
 	ui.Box(c).Size(8, 8).Center().Shrink(0).Children(func() {
 		ui.Icon(c, icons.Get("laptop")).FontSize(13).TextColor(color)
 	})

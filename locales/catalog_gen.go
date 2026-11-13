@@ -602,11 +602,11 @@ func (msgs Messages) DeleteHostBody() string {
 	return Catalog.Format(msgs.locale, "deleteHostBody", nil)
 }
 
-// ScSwitchLeftPanel says "Switch sessions / connections"
+// ScSwitchLeftPanel says "Focus connections"
 // in the language the app shows.
 func ScSwitchLeftPanel() string { return In(i18n.Locale()).ScSwitchLeftPanel() }
 
-// ScSwitchLeftPanel says "Switch sessions / connections"
+// ScSwitchLeftPanel says "Focus connections"
 // in the language of msgs.
 func (msgs Messages) ScSwitchLeftPanel() string {
 	return Catalog.Format(msgs.locale, "scSwitchLeftPanel", nil)

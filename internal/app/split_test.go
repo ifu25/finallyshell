@@ -59,8 +59,20 @@ func dividers(a *App, tt *ui.Tester) []divider {
 		},
 		{
 			name: "terminal", size: &a.terminalPct, vertical: true, percent: true, limits: terminalLimits,
-			at:   func() (float32, float32) { return mainX() + mainW()/2, a.terminalPct/100*(h-1) + 0.5 },
-			room: func() float32 { return h - 1 },
+			at: func() (float32, float32) {
+				var mainY float32
+				if tab, ok := tt.AccessByRole(ui.RoleListItem, "web-1"); ok {
+					mainY = tab.Bounds.Y + tab.Bounds.H + 1
+				}
+				return mainX() + mainW()/2, mainY + a.terminalPct/100*(h-mainY-1) + 0.5
+			},
+			room: func() float32 {
+				var mainY float32
+				if tab, ok := tt.AccessByRole(ui.RoleListItem, "web-1"); ok {
+					mainY = tab.Bounds.Y + tab.Bounds.H + 1
+				}
+				return h - mainY - 1
+			},
 		},
 		{
 			name: "tree", size: &a.treeWidth, limits: treeLimits,
@@ -289,15 +301,15 @@ func TestDraggingDividersResizesTerminal(t *testing.T) {
 	if _, rows := told("the shortest size"); rows < 4 {
 		t.Errorf("shortest terminal: %d rows", rows)
 	}
-	for _, want := range []string{"IP 45.56.78.90", "Sessions (1)", "web-1", "lib64", "libacl.so.1", locales.TabTransfers()} {
+	for _, want := range []string{"IP 45.56.78.90", locales.ConnectionsPage(), "web-1", "lib64", "libacl.so.1", locales.TabTransfers()} {
 		if w, _ := shownWidth(tt, want); w < 20 {
 			t.Errorf("least panes: %q hidden (%.1f DIPs wide)", want, w)
 		}
 	}
 	saveShot(t, tt, "split-least.png")
 	ds[1].drag(tt, 2000)
-	if w, _ := shownWidth(tt, "web-1"); w < 20 {
-		t.Error("the tallest monitor hides the sessions")
+	if w, _ := shownWidth(tt, locales.ConnectionsPage()); w < 20 {
+		t.Error("the tallest monitor hides Connections")
 	}
 	ds[0].drag(tt, 2000)
 	ds[2].drag(tt, 2000)

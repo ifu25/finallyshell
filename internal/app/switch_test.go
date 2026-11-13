@@ -43,9 +43,7 @@ func switchApp(t *testing.T, steps []string) (*App, *ui.Tester, map[*Session]col
 	return a, tt, shows
 }
 
-// rowCenters returns the middle of each row of the session list, from
-// those of the rows with names of their own: the rows of new tabs all show
-// "New tab", and every row is as tall.
+// rowCenters returns the middle of each tab in the session tab bar.
 func rowCenters(t *testing.T, a *App, tt *ui.Tester) [][2]float32 {
 	t.Helper()
 	var named []int
@@ -55,22 +53,22 @@ func rowCenters(t *testing.T, a *App, tt *ui.Tester) [][2]float32 {
 		}
 	}
 	if len(named) < 2 {
-		t.Fatal("rowCenters needs two named rows")
+		t.Fatal("rowCenters needs two named tabs")
 	}
 	first, last := named[0], named[len(named)-1]
-	x, y0 := rowCenter(t, tt, a.sessions[first].label())
-	_, y1 := rowCenter(t, tt, a.sessions[last].label())
-	pitch := (y1 - y0) / float32(last-first)
+	x0, y := tabCenter(t, tt, a.sessions[first].label())
+	x1, _ := tabCenter(t, tt, a.sessions[last].label())
+	pitch := (x1 - x0) / float32(last-first)
 	if pitch < 20 {
-		t.Fatalf("rows %.1f apart", pitch)
+		t.Fatalf("tabs %.1f apart", pitch)
 	}
 	var centers [][2]float32
 	for i := range a.sessions {
-		centers = append(centers, [2]float32{x, y0 + float32(i-first)*pitch})
+		centers = append(centers, [2]float32{x0 + float32(i-first)*pitch, y})
 	}
 	for _, i := range named {
-		if _, y := rowCenter(t, tt, a.sessions[i].label()); y != centers[i][1] {
-			t.Fatalf("row %d (%s) at %.1f, not %.1f", i, a.sessions[i].label(), y, centers[i][1])
+		if _, iy := tabCenter(t, tt, a.sessions[i].label()); iy != y {
+			t.Fatalf("tab %d (%s) at y=%.1f, not %.1f", i, a.sessions[i].label(), iy, y)
 		}
 	}
 	return centers

@@ -56,6 +56,23 @@ func coloredSession(t *testing.T, a *App, name string, color int) *Session {
 	return s
 }
 
+// tabBounds is the rectangle of the session tab named name.
+func tabBounds(t *testing.T, tt *ui.Tester, name string) ui.Rect {
+	t.Helper()
+	info, ok := tt.AccessByRole(ui.RoleListItem, name)
+	if !ok {
+		t.Fatalf("no tab %q; texts %q", name, tt.Texts())
+	}
+	return info.Bounds
+}
+
+// tabCenter is the middle of the session tab named name.
+func tabCenter(t *testing.T, tt *ui.Tester, name string) (x, y float32) {
+	t.Helper()
+	r := tabBounds(t, tt, name)
+	return r.X + r.W/2, r.Y + r.H/2
+}
+
 // rowCenter is the middle of the session row of name.
 func rowCenter(t *testing.T, tt *ui.Tester, name string) (x, y float32) {
 	t.Helper()
@@ -66,7 +83,7 @@ func rowCenter(t *testing.T, tt *ui.Tester, name string) (x, y float32) {
 	return r.X + r.W/2, r.Y + r.H/2
 }
 
-// closeWith closes the session at row with the shortcut, the row's close
+// closeWith closes the session at row with the shortcut, the tab's close
 // button or its context menu.
 var closeWith = map[string]func(t *testing.T, a *App, tt *ui.Tester, row int){
 	"shortcut": func(t *testing.T, a *App, tt *ui.Tester, row int) {
@@ -76,18 +93,14 @@ var closeWith = map[string]func(t *testing.T, a *App, tt *ui.Tester, row int){
 		tt.Key(ui.Ctrl|ui.Shift, ui.KeyW)
 	},
 	"button": func(t *testing.T, a *App, tt *ui.Tester, row int) {
-		// The close button shows on the selected row, and on the row
-		// under the pointer.
-		btn, ok := tt.Find(locales.CloseSession())
-		if !ok {
-			t.Fatalf("no close button; texts %q", tt.Texts())
-		}
-		_, y := rowCenter(t, tt, a.sessions[row].label())
-		tt.Move(btn.X+btn.W/2, y)
-		tt.ClickAt(btn.X+btn.W/2, y)
+		// The close button sits at the right edge of the tab, visible when hovered or active.
+		r := tabBounds(t, tt, listLabel(a.sessions[row]))
+		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tt.Frame()
+		tt.ClickAt(r.X+r.W-15, r.Y+r.H/2)
 	},
 	"menu": func(t *testing.T, a *App, tt *ui.Tester, row int) {
-		tt.RightClickAt(rowCenter(t, tt, a.sessions[row].label()))
+		tt.RightClickAt(tabCenter(t, tt, listLabel(a.sessions[row])))
 		if err := tt.ChooseMenuItem(locales.Close()); err != nil {
 			t.Fatalf("%v; menu %q", err, tt.Menu())
 		}

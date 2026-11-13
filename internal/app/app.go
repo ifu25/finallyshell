@@ -139,10 +139,11 @@ type App struct {
 	hosts     *config.Store     // deleted hosts included: lists show hosts.Live()
 	passwords map[string]string // by host ID: what the host logs in with, this run
 	secrets   secretStore       // the system's credential store (secrets.go)
-	sessions  []*Session        // new tabs included
-	active    int
-	sessList  ui.ListState
-	start     startState // the start page shown while no row is selected
+	sessions          []*Session // new tabs included
+	active            int
+	lastActiveTab     *Session
+	sessionTabsScroll ui.ScrollState
+	start             startState // the start page shown while no row is selected
 
 	rename renameState // the session row being renamed (rename.go)
 	// notices are toasts asked for between frames, as by a goroutine,
@@ -352,27 +353,37 @@ func (a *App) cycle(d int) {
 	}
 }
 
-// sidebar is the monitor over the session panel, or the session panel
-// alone while the monitor is on the right (rightcolumn.go), monitorPct
-// kept for when it comes back.
+// sidebar is the monitor over the connections panel, or the connections
+// panel alone while the monitor is on the right (rightcolumn.go),
+// monitorPct kept for when it comes back.
 func (a *App) sidebar(c *ui.Context) {
 	ui.Column(c).Fill().Background(colors.sidebar).Children(func() {
 		if a.monitorOnRight() {
-			a.sessionPanel(c)
+			a.connectionsPanel(c)
 			return
 		}
-		split := ui.SplitVerticalPercent(c, &a.monitorPct, func() { a.monitorPanel(c) }, func() { a.sessionPanel(c) }).SplitReset(defaultMonitorPct).Fill()
+		split := ui.SplitVerticalPercent(c, &a.monitorPct, func() { a.monitorPanel(c) }, func() { a.connectionsPanel(c) }).SplitReset(defaultMonitorPct).Fill()
 		a.splitMoved(c, split, &a.monitorPct, monitorLimits)
 	})
 }
 
-// mainArea is the terminal over the bottom panel, or over its tabs alone
-// while it is collapsed (panelhide.go); the terminal beside the panel in
-// the right column, or beside the strip that shows it while it is hidden
-// (rightcolumn.go); or a panel row's panel (paneltab.go). With the
-// monitor on the right, the right column holds it too, on top, over the
-// panel when that is there.
+// mainArea is the top session tab bar over mainContent.
 func (a *App) mainArea(c *ui.Context) {
+	ui.Column(c).Fill().Children(func() {
+		a.sessionTabBar(c)
+		ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
+			a.mainContent(c)
+		})
+	})
+}
+
+// mainContent is the terminal over the bottom panel, or over its tabs
+// alone while it is collapsed (panelhide.go); the terminal beside the
+// panel in the right column, or beside the strip that shows it while it
+// is hidden (rightcolumn.go); or a panel row's panel (paneltab.go). With
+// the monitor on the right, the right column holds it too, on top, over
+// the panel when that is there.
+func (a *App) mainContent(c *ui.Context) {
 	var monitor func()
 	if a.monitorOnRight() {
 		monitor = func() { a.rightMonitor(c) }

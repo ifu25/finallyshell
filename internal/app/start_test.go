@@ -167,7 +167,7 @@ func TestStartPageListsRecentAndClears(t *testing.T) {
 	if len(a.sessions) != 1 || !a.sessions[0].isNewTab() || a.active != 0 {
 		t.Fatalf("not on a new tab: %d rows, active %d", len(a.sessions), a.active)
 	}
-	shownInOrder(t, tt, locales.RecentHosts(), "db-1", "web-1", "backup", locales.OtherHosts(), "new-app", "ci-runner", "staging", "legacy")
+	shownInOrder(t, tt, locales.RecentHosts(), "10.0.0.12", "203.0.113.10", "10.0.0.30", locales.OtherHosts(), "app.example.net", "ci.example.net", "staging.example.com", "legacy.example.org")
 	for _, s := range []string{locales.QuickConnect(), "10.0.0.12", "postgres", locales.NewTab(), "IP -", locales.ClearRecents()} {
 		if !tt.HasText(s) {
 			t.Errorf("missing %q", s)
@@ -193,7 +193,7 @@ func TestStartPageListsRecentAndClears(t *testing.T) {
 	}
 	// The hosts stay listed, by when they were added, without headers.
 	tt.Frame()
-	shownInOrder(t, tt, "new-app", "ci-runner", "db-1", "web-1", "staging", "backup", "legacy")
+	shownInOrder(t, tt, "app.example.net", "ci.example.net", "10.0.0.12", "203.0.113.10", "staging.example.com", "10.0.0.30", "legacy.example.org")
 	if tt.HasText(locales.RecentHosts()) || tt.HasText(locales.OtherHosts()) {
 		t.Errorf("headers with no recent hosts; texts %q", tt.Texts())
 	}
@@ -205,7 +205,7 @@ func TestStartPageListsRecentAndClears(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("db")
-	if !tt.HasText("db-1") || tt.HasText("new-app") {
+	if !tt.HasText("10.0.0.12") || tt.HasText("app.example.net") {
 		t.Errorf("search not filtered; texts %q", tt.Texts())
 	}
 }
@@ -236,7 +236,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 		t.Error("the main window was not redrawn")
 	}
 	tt.Frame()
-	shownInOrder(t, tt, "backup", locales.OtherHosts(), "just-added", "new-app")
+	shownInOrder(t, tt, "10.0.0.30", locales.OtherHosts(), "fresh.example.com", "app.example.net")
 
 	// Duplicated, the copy is newer still.
 	a.duplicateHost(&a.manager, hosts["staging"])
@@ -245,7 +245,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 		t.Errorf("duplicate created %v, the host %v", dup.CreatedAt, h.CreatedAt)
 	}
 	tt.Frame()
-	shownInOrder(t, tt, locales.OtherHosts(), dup.Title(), "just-added", "new-app")
+	shownInOrder(t, tt, locales.OtherHosts(), dup.Addr, "fresh.example.com", "app.example.net")
 }
 
 // TestConnectFromNewTab connects from the start page by a click, by
@@ -254,7 +254,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 func TestConnectFromNewTab(t *testing.T) {
 	connectBy := map[string]func(t *testing.T, a *App, tt *ui.Tester){
 		"click": func(t *testing.T, a *App, tt *ui.Tester) {
-			tt.ClickAt(rowCenter(t, tt, "web-1"))
+			tt.ClickAt(rowCenter(t, tt, "203.0.113.10"))
 		},
 		"enter": func(t *testing.T, a *App, tt *ui.Tester) {
 			tt.Type("shop") // the search has the focus
@@ -282,7 +282,8 @@ func TestConnectFromNewTab(t *testing.T) {
 			h := a.hosts.Host("id-web-1")
 			// A port nothing listens on, to fail at once.
 			h.Auth, h.KeyPath, h.Addr, h.Port = config.AuthPassword, "", "127.0.0.1", 1
-			tt.ClickAt(rowCenter(t, tt, "web-1"))
+			tt.Frame()
+			tt.ClickAt(rowCenter(t, tt, "127.0.0.1:1"))
 			// Asked once the credential store has none.
 			a.plat.(*fakePlatform).until(t, "the password prompt", func() bool { return a.pwOpen })
 			if a.sessions[1].Host != nil {
@@ -382,7 +383,7 @@ func TestOpenWithNewTabsOpen(t *testing.T) {
 
 			a.active = 0 // the new tab
 			tt.Frame()
-			tt.RightClickAt(rowCenter(t, tt, s.Host.Target()))
+			tt.RightClickAt(tabCenter(t, tt, s.label()))
 			if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
 				t.Fatalf("%v; menu %q", err, tt.Menu())
 			}
@@ -416,21 +417,19 @@ func hostsOf(rows []*Session) []*config.Host {
 func TestNewTabRows(t *testing.T) {
 	a, _, tt, _ := startApp(t)
 	s := demoSession(a, "web-1", "203.0.113.10") // a session after the new tab
+	tt.Frame()
 
-	// The "+" button, after the options and local terminal buttons, adds
-	// another new tab and selects it.
-	set, ok := tt.Find(locales.Options())
+	// The "+" button, in the tab bar after the tabs and local terminal
+	// button, adds another new tab and selects it.
+	addBtn, ok := tt.AccessByRole(ui.RoleButton, locales.NewTab())
 	if !ok {
-		t.Fatal("no options button")
+		t.Fatal("no + button")
 	}
-	tt.ClickAt(set.X+2*(set.W+2)+set.W/2, set.Y+set.H/2)
+	tt.ClickAt(addBtn.Bounds.X+addBtn.Bounds.W/2, addBtn.Bounds.Y+addBtn.Bounds.H/2)
 	if len(a.sessions) != 3 || !a.sessions[2].isNewTab() || a.active != 2 {
 		t.Fatalf("+ made %d rows, active %d", len(a.sessions), a.active)
 	}
 	tt.Frame()
-	if !tt.HasText(locales.SessionsTitle(1)) {
-		t.Errorf("new tabs counted as sessions; texts %q", tt.Texts())
-	}
 
 	// Ctrl+Tab goes through the new tabs and the session; the side panel
 	// shows the skeleton on a new tab.
@@ -449,7 +448,7 @@ func TestNewTabRows(t *testing.T) {
 	}
 
 	// A new tab's menu has Close alone.
-	tt.RightClickAt(rowCenter(t, tt, locales.NotConnected())) // the + button is "New tab" too
+	tt.RightClickAt(tabCenter(t, tt, locales.NewTab()))
 	if items := tt.Menu(); len(items) != 1 {
 		t.Errorf("menu %q", items)
 	}
@@ -477,7 +476,7 @@ func TestNewTabRows(t *testing.T) {
 	if !tt.HasText(locales.QuickConnect()) || !tt.HasText(locales.NoSessions()) || !tt.HasText("IP -") {
 		t.Errorf("no start page with the list empty; texts %q", tt.Texts())
 	}
-	tt.ClickAt(rowCenter(t, tt, "db-1"))
+	tt.ClickAt(rowCenter(t, tt, "10.0.0.12"))
 	if len(a.sessions) != 1 || a.sessions[0].Host.Name != "db-1" || a.active != 0 {
 		t.Errorf("connecting with no row opened %d rows, active %d", len(a.sessions), a.active)
 	}

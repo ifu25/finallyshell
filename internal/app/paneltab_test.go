@@ -51,16 +51,15 @@ func TestPanelRow(t *testing.T) {
 	if _, ok := tt.Find(locales.BackToTerminal()); ok {
 		t.Fatal("Back to terminal on a session's row")
 	}
-	// inList checks that the session list shows the panel row's name: the
-	// first text name is the list's, left of the bottom panel's tab.
+	// inList checks that the tab bar shows the panel tab's name.
 	inList := func(name string) {
 		t.Helper()
-		if r, ok := tt.Find(name); !ok || r.X > a.sideWidth || r.X < panelIndent {
-			t.Errorf("%s at %+v, not in the list", name, r)
+		if r := tabBounds(t, tt, name); r.X < a.sideWidth || r.Y > 40 {
+			t.Errorf("%s at %+v, not in the tab bar", name, r)
 		}
 	}
-	if r, _ := tt.Find(locales.TabProcesses()); r.X < a.sideWidth {
-		t.Fatalf("Processes in the list at %+v before the panel row", r)
+	if r, _ := tt.Find(locales.TabProcesses()); r.Y < 40 {
+		t.Fatalf("Processes in the tab bar at %+v before the panel tab", r)
 	}
 
 	// The button opens the panel row right below its session, selected,
@@ -82,9 +81,10 @@ func TestPanelRow(t *testing.T) {
 	p.until(t, "the processes", func() bool { return web.procs.loaded })
 	tt.Frame()
 
-	// The bottom panel alone, at the top of the main area: no terminal.
-	if r, ok := tt.Find(locales.BackToTerminal()); !ok || r.Y > 40 {
-		t.Errorf("the panel's tab row at %+v, %v", r, ok)
+	// The bottom panel alone, right under the session tab bar: no terminal.
+	tabBar := tabBounds(t, tt, "web-1")
+	if r, ok := tt.Find(locales.BackToTerminal()); !ok || r.Y < tabBar.Y+tabBar.H || r.Y > tabBar.Y+tabBar.H+40 {
+		t.Errorf("the panel's tab row at %+v, %v (tabBar %+v)", r, ok, tabBar)
 	}
 	if tt.Image().RGBAAt(termSpotX, termSpotY) == termColor {
 		t.Error("the terminal shows in the panel row")
@@ -97,14 +97,14 @@ func TestPanelRow(t *testing.T) {
 	if _, ok := tt.Find(locales.OpenPanelTab()); ok {
 		t.Error("Open in its own tab on the panel row")
 	}
-	inList("Processes")
+	inList(panelLabel(panel))
 	// One session each, two sessions open.
-	if !tt.HasText("Sessions (2)") || a.sessionCount() != 2 || a.liveSessions() != 2 {
+	if a.sessionCount() != 2 || a.liveSessions() != 2 {
 		t.Errorf("count %d, live %d; texts %q", a.sessionCount(), a.liveSessions(), tt.Texts())
 	}
 	saveShot(t, tt, "panel-row-processes.png")
 
-	// Its icon and name follow its own tab; the session's row keeps its.
+	// Its icon and name follow its own tab; the session's tab keeps its.
 	if err := tt.Click(locales.TabNetwork()); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestPanelRow(t *testing.T) {
 	if panel.panelTab != tabNetwork || a.bottomTab != tabProcesses || listLabel(panel) != "web-1 | Network" {
 		t.Errorf("panel on %d, session on %d, label %q", panel.panelTab, a.bottomTab, listLabel(panel))
 	}
-	inList("Network")
+	inList(panelLabel(panel))
 	// The side panel's process list shows the panel row's Processes tab.
 	if err := tt.Click("mysqld"); err != nil {
 		t.Fatal(err)
@@ -139,9 +139,7 @@ func TestPanelRow(t *testing.T) {
 	}
 
 	// Its context menu: back to the terminal, or close.
-	if r, ok := tt.Find(locales.TabProcesses()); ok {
-		tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
-	}
+	tt.RightClickAt(tabCenter(t, tt, panelLabel(panel)))
 	if got, want := tt.Menu(), []string{locales.BackToTerminal(), "-", locales.Close()}; !slices.Equal(got, want) {
 		t.Errorf("menu %q, want %q", got, want)
 	}
@@ -241,16 +239,16 @@ func TestPanelRowDrag(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
-	fx, fy := rowCenter(t, tt, "alpha")
-	_, by := rowCenter(t, tt, "bravo")
-	dragTo(tt, fx, fy, fx, by+14)
+	fx, fy := tabCenter(t, tt, "alpha")
+	bx, _ := tabCenter(t, tt, "bravo")
+	dragTo(tt, fx, fy, bx+14, fy)
 	if got, want := rowNames(a), []string{"bravo", "alpha", "alpha | Files"}; !slices.Equal(got, want) {
 		t.Errorf("rows %q, want %q", got, want)
 	}
-	// The panel row alone does not move.
-	_, py := rowCenter(t, tt, "Files")
-	_, ty := rowCenter(t, tt, "bravo")
-	dragTo(tt, fx, py, fx, ty-14)
+	// The panel tab alone does not move.
+	px, py := tabCenter(t, tt, "alpha | Files")
+	tx, _ := tabCenter(t, tt, "bravo")
+	dragTo(tt, px, py, tx-14, py)
 	if got, want := rowNames(a), []string{"bravo", "alpha", "alpha | Files"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging the panel row: rows %q, want %q", got, want)
 	}
@@ -454,9 +452,9 @@ func TestPanelRowRename(t *testing.T) {
 	alpha := a.sessions[0]
 	a.openPanelTab(alpha, tabNetwork)
 	tt.Frame()
-	x, y := rowCenter(t, tt, locales.TabNetwork()) // the list's row comes first
-	if x > a.sideWidth {
-		t.Fatalf("Network at %v, not in the list", x)
+	x, y := tabCenter(t, tt, panelLabel(a.sessions[1]))
+	if x < a.sideWidth || y > 40 {
+		t.Fatalf("Network tab at (%v, %v), not in the tab bar", x, y)
 	}
 	tt.RightClickAt(x, y)
 	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || !slices.Contains(menu, locales.BackToTerminal()) {

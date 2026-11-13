@@ -3,7 +3,6 @@ package app
 import (
 	"slices"
 
-	"finallyshell/internal/icons"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -26,10 +25,6 @@ import (
 //
 // As it has no Host, isNewTab holds for it too: isPanelTab tells it from
 // a new tab.
-
-// panelIndent is how far a panel row's content is indented from its
-// session's.
-const panelIndent = 16
 
 // isPanelTab tells whether s is a panel row; false for nil.
 func (s *Session) isPanelTab() bool { return s != nil && s.panelOf != nil }
@@ -134,46 +129,10 @@ func panelLabel(p *Session) string {
 	return locales.PanelTabLabel(p.panelOf.label(), panelTabName(p))
 }
 
-// listLabel is the text of the row s in the session list.
+// listLabel is the text of the tab s in the session tab bar.
 func listLabel(s *Session) string {
 	if s.isPanelTab() {
 		return panelLabel(s)
 	}
 	return s.label()
-}
-
-// panelRow is the row of the panel row p in the session list: indented
-// under its session's, one line with its tab's icon and name. It reports
-// whether the user closed it.
-func (a *App) panelRow(c *ui.Context, p *Session, active bool) (closed bool) {
-	row := ui.Row(c).Gap(8).Padding(5, 4, 5, 8+panelIndent).Radius(5).AlignItems(ui.Center).Tooltip(panelLabel(p))
-	hovered := row.Hovered()
-	row.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.BackToTerminal()).Chosen() {
-			a.backToTerminal(p)
-		}
-		m.Separator()
-		if m.Item(locales.Close()).Danger().Chosen() {
-			closed = true
-		}
-	})
-	row.Children(func() {
-		icon := "app-window"
-		if p.panelTab >= 0 && p.panelTab < len(panelTabIcons) {
-			icon = panelTabIcons[p.panelTab]
-		}
-		ui.Icon(c, icons.Get(icon)).FontSize(14).Shrink(0)
-		name := ui.Text(c, panelTabName(p)).SingleLine().Grow(1).MinWidth(0)
-		if active {
-			name.Bold()
-		}
-		closeBtn := widgets.IconButton(c, "x", locales.Close()).Size(20, 20)
-		if !hovered && !active {
-			closeBtn.Invisible()
-		}
-		if closeBtn.Clicked() {
-			closed = true
-		}
-	})
-	return closed
 }

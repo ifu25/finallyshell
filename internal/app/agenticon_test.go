@@ -55,9 +55,10 @@ func TestAgentIcon(t *testing.T) {
 	tt.Key(0, ui.KeyEnter)
 	p.until(t, "Claude Code", func() bool { return agentShown(tt, s) == "Claude Code" })
 	info, _ := tt.Access("Claude Code")
-	name, ok := tt.Find(s.label())
-	if !ok || info.Bounds.X < name.X+30 || info.Bounds.X+info.Bounds.W > name.X+name.W-20 || info.Bounds.Y > name.Y+name.H || info.Bounds.Y+info.Bounds.H < name.Y {
-		t.Errorf("logo at %+v, name at %+v", info.Bounds, name)
+	tab, ok := tt.AccessByRole(ui.RoleListItem, s.label())
+	name := tab.Bounds
+	if !ok || info.Bounds.X < name.X+14 || info.Bounds.X+info.Bounds.W > name.X+name.W-18 || info.Bounds.Y > name.Y+name.H || info.Bounds.Y+info.Bounds.H < name.Y {
+		t.Errorf("logo at %+v, tab at %+v", info.Bounds, name)
 	}
 	if info.Bounds.H < 13 || info.Bounds.H > 15 {
 		t.Errorf("logo %v high", info.Bounds.H)
@@ -251,9 +252,10 @@ func TestAgentIconRows(t *testing.T) {
 	a.sessions[0], a.sessions[1] = a.sessions[1], a.sessions[0]
 	tt.Frame()
 	info, ok := tt.Access("Claude Code")
-	name, _ := tt.Find("web-1")
+	tab, _ := tt.AccessByRole(ui.RoleListItem, "web-1")
+	name := tab.Bounds
 	if !ok || info.Bounds.Y > name.Y+name.H || info.Bounds.Y+info.Bounds.H < name.Y {
-		t.Errorf("the first logo at %+v, the session's name at %+v", info.Bounds, name)
+		t.Errorf("the first logo at %+v, the session's tab at %+v", info.Bounds, name)
 	}
 	a.sessions[0], a.sessions[1] = a.sessions[1], a.sessions[0]
 	s.status = statusClosed

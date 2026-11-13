@@ -44,14 +44,14 @@ func untilScreen(t *testing.T, p *fakePlatform, s *Session, want string) {
 	})
 }
 
-// headerLocal clicks the session list's Local terminal button.
+// headerLocal clicks the tab bar's Local terminal button (right before "+").
 func headerLocal(t *testing.T, tt *ui.Tester) {
 	t.Helper()
-	set, ok := tt.Find(locales.Options())
+	add, ok := tt.Find(locales.NewTab())
 	if !ok {
-		t.Fatal("no options button")
+		t.Fatal("no New tab button")
 	}
-	tt.ClickAt(set.X+set.W+2+set.W/2, set.Y+set.H/2)
+	tt.ClickAt(add.X-add.W/2-2, add.Y+add.H/2)
 }
 
 // The header's button opens a local terminal at the end of the list and
@@ -80,7 +80,7 @@ func TestLocalTerminalFromHeader(t *testing.T) {
 	}
 	untilScreen(t, p, s, "ready")
 	tt.Frame()
-	for _, want := range []string{locales.SessionsTitle(2), locales.LocalTerminal(), locales.LocalThisComputer()} {
+	for _, want := range []string{locales.LocalTerminal(), locales.LocalThisComputer()} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q; texts %q", want, tt.Texts())
 		}
@@ -113,7 +113,6 @@ func TestLocalTerminalFromHeader(t *testing.T) {
 // connecting there does; on the page without hosts too.
 func TestLocalTerminalFromStartPage(t *testing.T) {
 	a, p, tt := localApp(t, testShell)
-	a.setLeftPage(leftConnections) // the header's button is the sessions page's
 	tt.Frame()
 	tab := a.sessions[0]
 	if err := tt.Click(locales.LocalTerminal()); err != nil {
@@ -131,7 +130,6 @@ func TestLocalTerminalFromStartPage(t *testing.T) {
 	tt2 := ui.NewTester(b.View, 1280, 820)
 	q.tt = tt2
 	t.Cleanup(b.CloseAll)
-	b.setLeftPage(leftConnections)
 	tt2.Frame()
 	if err := tt2.Click(locales.LocalTerminal()); err != nil {
 		t.Fatalf("empty page: %v; texts %q", err, tt2.Texts())
@@ -288,8 +286,8 @@ func TestLocalTerminalMenu(t *testing.T) {
 	untilScreen(t, p, s, "ready")
 	tt.Frame()
 
-	// Its row is the one that says "This computer"; Rename names it.
-	tt.RightClickAt(rowCenter(t, tt, locales.LocalThisComputer()))
+	// Its tab is the one that says "This computer"; Rename names it.
+	tt.RightClickAt(tabCenter(t, tt, locales.LocalThisComputer()))
 	items := tt.Menu()
 	for _, want := range []string{locales.Reconnect(), locales.DuplicateSession(), locales.Disconnect(), locales.Rename(), locales.Close()} {
 		if !slices.Contains(items, want) {
