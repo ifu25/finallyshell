@@ -131,7 +131,7 @@ func TestTunnelsLifecycle(t *testing.T) {
 	a.hosts.Add(h)
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
-	a.bottomTab = 2
+	a.bottomTab = tabTunnels
 	tt.Frame() // the drawing starts goroutines of its own, for good
 	base := runtime.NumGoroutine()
 	s := connectFake(t, a, p, h)
@@ -294,7 +294,7 @@ func TestTunnelPanelEmpty(t *testing.T) {
 	a, p := testApp(t)
 	s := demoSession(a, "web-1", "203.0.113.10")
 	a.active = 0
-	a.bottomTab = 2
+	a.bottomTab = tabTunnels
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
@@ -334,7 +334,7 @@ func TestSSHTunnels(t *testing.T) {
 	}
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
-	a.bottomTab = 2
+	a.bottomTab = tabTunnels
 	for round := range 2 { // as it connects, and again after disconnecting
 		a.reconnect(s)
 		p.until(t, "the tunnels", func() bool { return s.status == statusConnected && tunnelsSettled(s, 5) })

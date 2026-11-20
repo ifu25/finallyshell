@@ -199,6 +199,9 @@ func fullHost() *Host {
 		MonitorIfaces:      []string{"eth0", "wg0"},
 		LastDir:            "/var/log",
 		Bookmarks:          []Bookmark{{Path: "/etc", Shortcut: "Ctrl+1"}},
+		SudoEnabled:        true,
+		SudoShellCommand:   "sudo su -",
+		SudoSFTPCommand:    "sudo /usr/libexec/openssh/sftp-server",
 	}
 }
 
@@ -232,7 +235,7 @@ func TestRoundTripEveryField(t *testing.T) {
 	data, _ := json.Marshal(got.Hosts[1])
 	var keys map[string]any
 	json.Unmarshal(data, &keys)
-	for _, k := range []string{"folder", "notes", "noMonitor", "lastConnectedAt", "deletedAt", "termType", "backspace", "delete", "encoding", "proxy", "tunnels", "noRememberPassword", "createdAt", "monitorIfaces"} {
+	for _, k := range []string{"folder", "notes", "noMonitor", "lastConnectedAt", "deletedAt", "termType", "backspace", "delete", "encoding", "proxy", "tunnels", "noRememberPassword", "createdAt", "monitorIfaces", "sudoEnabled", "sudoShellCommand", "sudoSftpCommand"} {
 		if _, ok := keys[k]; ok {
 			t.Errorf("plain host has %q: %s", k, data)
 		}

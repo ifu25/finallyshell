@@ -316,7 +316,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 		t.Errorf("folder download: %v", err)
 	}
 
-	a.bottomTab = 1
+	a.bottomTab = tabTransfers
 	tt.Frame()
 	if !tt.HasText(locales.TransferDone()) || !tt.HasText("report.txt") {
 		t.Errorf("transfers not listed; texts %q", tt.Texts())

@@ -8,7 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+
+	"finallyshell/internal/sshtest"
 
 	"github.com/pkg/sftp"
 )
@@ -215,5 +218,39 @@ func TestReadDirLinks(t *testing.T) {
 	}
 	if e := got["real.conf"]; e.Link || e.Target != "" || e.Broken {
 		t.Errorf("a file: %+v", e)
+	}
+}
+
+func TestNewClientWithCommand(t *testing.T) {
+	userDir := t.TempDir()
+	sudoDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(sudoDir, "only-root.txt"), []byte("ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv := sshtest.StartSFTP(t, userDir)
+	srv.ServeExecSFTP("sudo /usr/lib/openssh/sftp-server", sudoDir)
+	srv.FailExec("sudo /bad/sftp-server", "sudo: /bad/sftp-server: command not found")
+
+	client := srv.Dial(t)
+
+	if _, err := NewClientWithCommand(context.Background(), client, "   "); err == nil {
+		t.Fatal("expected error for empty command")
+	}
+
+	sc, err := NewClientWithCommand(context.Background(), client, "sudo /usr/lib/openssh/sftp-server")
+	if err != nil {
+		t.Fatalf("NewClientWithCommand: %v", err)
+	}
+	defer sc.Close()
+	if wd, err := sc.Getwd(); err != nil || wd == "" {
+		t.Errorf("Getwd() = %q, %v", wd, err)
+	}
+	if _, err := sc.Stat("only-root.txt"); err != nil {
+		t.Errorf("Stat sudo file: %v", err)
+	}
+
+	_, err = NewClientWithCommand(context.Background(), client, "sudo /bad/sftp-server")
+	if err == nil || !strings.Contains(err.Error(), "command not found") {
+		t.Errorf("expected stderr message in error, got %v", err)
 	}
 }

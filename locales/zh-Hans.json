@@ -698,7 +698,7 @@
   "tableTooLarge": "文件太大，不是服务器列表（最多 10 MB）。",
   "problemBadPort": "端口不在 1 到 65535 之间",
   "problemTooManyRows": "这一行及以下没有读取：列表最多 10000 行",
-  "downloadsButton": "下载列表",
+  "downloadsButton": "传输列表",
   "downloadFolder": "下载目录",
   "changeFolder": "更改…",
   "showInFinder": "在访达中显示",
@@ -996,5 +996,15 @@
   "errAgentNoAddress": "找不到 SSH Agent：没有设置 SSH_AUTH_SOCK，请在 选项 › 常规 里填写 agent 的地址",
   "errAgentNoKeys": "SSH Agent 里没有私钥（地址：{addr}）",
   "errAgentRefused": "服务器拒绝了 agent 里的所有私钥",
-  "errAgentSign": "SSH Agent 没有签名（被拒绝或出错）：{error}"
+  "errAgentSign": "SSH Agent 没有签名（被拒绝或出错）：{error}",
+  "sudoElevate": "连接时自动切换 root（sudo）",
+  "sudoElevateHint": "登录后自动执行 Shell 命令切换身份，并通过指定的 SFTP 服务器命令打开文件管理器（需要服务器支持免密 sudo）。",
+  "fieldSudoShell": "Shell 命令",
+  "fieldSudoSftp": "SFTP 服务器",
+  "sudoFileManager": "切换文件管理器 sudo 模式",
+  "sudoFileManagerOnTip": "当前正使用 sudo（{cmd}），点击切换回普通用户",
+  "sudoFileManagerOffTip": "点击切换为 sudo 模式（{cmd}）",
+  "sudoFileManagerSwitching": "正在切换文件管理器身份…",
+  "sudoFileManagerDisabledTip": "未在连接配置中启用 sudo，当前不可用",
+  "sudoFileManagerWindowsTip": "Windows 主机不支持 sudo 模式"
 }

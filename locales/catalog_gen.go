@@ -7092,11 +7092,11 @@ func (msgs Messages) ProblemTooManyRows() string {
 	return Catalog.Format(msgs.locale, "problemTooManyRows", nil)
 }
 
-// DownloadsButton says "Downloads"
+// DownloadsButton says "Transfer list"
 // in the language the app shows.
 func DownloadsButton() string { return In(i18n.Locale()).DownloadsButton() }
 
-// DownloadsButton says "Downloads"
+// DownloadsButton says "Transfer list"
 // in the language of msgs.
 func (msgs Messages) DownloadsButton() string {
 	return Catalog.Format(msgs.locale, "downloadsButton", nil)
@@ -10100,4 +10100,104 @@ func ErrAgentSign(error string) string { return In(i18n.Locale()).ErrAgentSign(e
 // in the language of msgs.
 func (msgs Messages) ErrAgentSign(error string) string {
 	return Catalog.Format(msgs.locale, "errAgentSign", map[string]any{"error": error})
+}
+
+// SudoElevate says "Auto-switch to root (sudo)"
+// in the language the app shows.
+func SudoElevate() string { return In(i18n.Locale()).SudoElevate() }
+
+// SudoElevate says "Auto-switch to root (sudo)"
+// in the language of msgs.
+func (msgs Messages) SudoElevate() string {
+	return Catalog.Format(msgs.locale, "sudoElevate", nil)
+}
+
+// SudoElevateHint says "Runs the shell command after login and starts SFTP via the SFTP server command. Requires passwordless sudo on the ser…"
+// in the language the app shows.
+func SudoElevateHint() string { return In(i18n.Locale()).SudoElevateHint() }
+
+// SudoElevateHint says "Runs the shell command after login and starts SFTP via the SFTP server command. Requires passwordless sudo on the ser…"
+// in the language of msgs.
+func (msgs Messages) SudoElevateHint() string {
+	return Catalog.Format(msgs.locale, "sudoElevateHint", nil)
+}
+
+// FieldSudoShell says "Shell command"
+// in the language the app shows.
+func FieldSudoShell() string { return In(i18n.Locale()).FieldSudoShell() }
+
+// FieldSudoShell says "Shell command"
+// in the language of msgs.
+func (msgs Messages) FieldSudoShell() string {
+	return Catalog.Format(msgs.locale, "fieldSudoShell", nil)
+}
+
+// FieldSudoSftp says "SFTP server"
+// in the language the app shows.
+func FieldSudoSftp() string { return In(i18n.Locale()).FieldSudoSftp() }
+
+// FieldSudoSftp says "SFTP server"
+// in the language of msgs.
+func (msgs Messages) FieldSudoSftp() string {
+	return Catalog.Format(msgs.locale, "fieldSudoSftp", nil)
+}
+
+// SudoFileManager says "Toggle sudo file manager"
+// in the language the app shows.
+func SudoFileManager() string { return In(i18n.Locale()).SudoFileManager() }
+
+// SudoFileManager says "Toggle sudo file manager"
+// in the language of msgs.
+func (msgs Messages) SudoFileManager() string {
+	return Catalog.Format(msgs.locale, "sudoFileManager", nil)
+}
+
+// SudoFileManagerOnTip says "File manager is using sudo ({cmd}). Click to switch back to normal user."
+// in the language the app shows.
+func SudoFileManagerOnTip(cmd string) string { return In(i18n.Locale()).SudoFileManagerOnTip(cmd) }
+
+// SudoFileManagerOnTip says "File manager is using sudo ({cmd}). Click to switch back to normal user."
+// in the language of msgs.
+func (msgs Messages) SudoFileManagerOnTip(cmd string) string {
+	return Catalog.Format(msgs.locale, "sudoFileManagerOnTip", map[string]any{"cmd": cmd})
+}
+
+// SudoFileManagerOffTip says "Click to switch file manager to sudo ({cmd})."
+// in the language the app shows.
+func SudoFileManagerOffTip(cmd string) string { return In(i18n.Locale()).SudoFileManagerOffTip(cmd) }
+
+// SudoFileManagerOffTip says "Click to switch file manager to sudo ({cmd})."
+// in the language of msgs.
+func (msgs Messages) SudoFileManagerOffTip(cmd string) string {
+	return Catalog.Format(msgs.locale, "sudoFileManagerOffTip", map[string]any{"cmd": cmd})
+}
+
+// SudoFileManagerSwitching says "Switching file manager identity…"
+// in the language the app shows.
+func SudoFileManagerSwitching() string { return In(i18n.Locale()).SudoFileManagerSwitching() }
+
+// SudoFileManagerSwitching says "Switching file manager identity…"
+// in the language of msgs.
+func (msgs Messages) SudoFileManagerSwitching() string {
+	return Catalog.Format(msgs.locale, "sudoFileManagerSwitching", nil)
+}
+
+// SudoFileManagerDisabledTip says "Enable sudo in connection settings to use this button."
+// in the language the app shows.
+func SudoFileManagerDisabledTip() string { return In(i18n.Locale()).SudoFileManagerDisabledTip() }
+
+// SudoFileManagerDisabledTip says "Enable sudo in connection settings to use this button."
+// in the language of msgs.
+func (msgs Messages) SudoFileManagerDisabledTip() string {
+	return Catalog.Format(msgs.locale, "sudoFileManagerDisabledTip", nil)
+}
+
+// SudoFileManagerWindowsTip says "Sudo mode is not available on Windows hosts."
+// in the language the app shows.
+func SudoFileManagerWindowsTip() string { return In(i18n.Locale()).SudoFileManagerWindowsTip() }
+
+// SudoFileManagerWindowsTip says "Sudo mode is not available on Windows hosts."
+// in the language of msgs.
+func (msgs Messages) SudoFileManagerWindowsTip() string {
+	return Catalog.Format(msgs.locale, "sudoFileManagerWindowsTip", nil)
 }

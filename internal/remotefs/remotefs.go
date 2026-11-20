@@ -27,6 +27,97 @@ func NewClient(client *ssh.Client) (*sftp.Client, error) {
 	return sftp.NewClient(client, sftp.UseConcurrentWrites(true), sftp.UseConcurrentReads(true))
 }
 
+// sftpCommandTimeout is how long NewClientWithCommand waits for the SFTP
+// handshake before aborting a hung command (such as sudo waiting for a
+// password).
+var sftpCommandTimeout = 15 * time.Second
+
+// sessionWriteCloser closes both the command's stdin and its SSH session
+// when the SFTP client created by NewClientPipe is closed.
+type sessionWriteCloser struct {
+	io.WriteCloser
+	sess *ssh.Session
+	once sync.Once
+}
+
+func (w *sessionWriteCloser) Close() error {
+	var err error
+	w.once.Do(func() {
+		err = w.WriteCloser.Close()
+		if serr := w.sess.Close(); err == nil && !errors.Is(serr, io.EOF) {
+			err = serr
+		}
+	})
+	return err
+}
+
+// NewClientWithCommand starts SFTP by executing command on an exec channel
+// of client (for example "sudo /usr/lib/openssh/sftp-server") and speaking
+// the SFTP protocol over its stdin and stdout.
+func NewClientWithCommand(ctx context.Context, client *ssh.Client, command string) (*sftp.Client, error) {
+	command = strings.TrimSpace(command)
+	if command == "" {
+		return nil, errors.New("empty SFTP server command")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	sess, err := client.NewSession()
+	if err != nil {
+		return nil, err
+	}
+	stdin, err := sess.StdinPipe()
+	if err != nil {
+		sess.Close()
+		return nil, err
+	}
+	stdout, err := sess.StdoutPipe()
+	if err != nil {
+		sess.Close()
+		return nil, err
+	}
+	stderr := &tailBuffer{max: 4 << 10}
+	sess.Stderr = stderr
+	if err := sess.Start(command); err != nil {
+		sess.Close()
+		return nil, err
+	}
+	hctx, cancel := context.WithTimeout(ctx, sftpCommandTimeout)
+	defer cancel()
+	stop := context.AfterFunc(hctx, func() {
+		sess.Close()
+	})
+	w := &sessionWriteCloser{WriteCloser: stdin, sess: sess}
+	sc, err := sftp.NewClientPipe(stdout, w, sftp.UseConcurrentWrites(true), sftp.UseConcurrentReads(true))
+	timedOut := !stop()
+	if err != nil {
+		// Close stdin and wait briefly so stderr finishes flushing before reading it.
+		stdin.Close()
+		done := make(chan struct{})
+		go func() {
+			sess.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(300 * time.Millisecond):
+		}
+		sess.Close()
+		if msg := stderr.lines(3); msg != "" {
+			return nil, fmt.Errorf("%s (%w)", msg, err)
+		}
+		if timedOut && hctx.Err() != nil {
+			return nil, fmt.Errorf("sftp command timed out: %w", hctx.Err())
+		}
+		return nil, err
+	}
+	if timedOut {
+		sc.Close()
+		return nil, fmt.Errorf("sftp command canceled: %w", hctx.Err())
+	}
+	return sc, nil
+}
+
 // Entry is a file or directory on the server.
 type Entry struct {
 	Name string

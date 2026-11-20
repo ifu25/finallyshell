@@ -54,9 +54,12 @@ type Server struct {
 	// maxSessions refuses session channels past that many open on a
 	// connection, as OpenSSH's MaxSessions does: 0 for no limit.
 	maxSessions atomic.Int64
-	shells      []*shell    // the shells opened, in order, under mu
-	silent      atomic.Bool // keepalives go unanswered
-	hangExec    atomic.Bool // exec requests are accepted and never run
+	shells       []*shell          // the shells opened, in order, under mu
+	execSFTP     map[string]string // exec command -> SFTP working dir, under mu
+	execErr      map[string]string // exec command -> stderr message & exit 1, under mu
+	execCommands []string          // exec commands received, in order, under mu
+	silent       atomic.Bool       // keepalives go unanswered
+	hangExec     atomic.Bool       // exec requests are accepted and never run
 }
 
 // Start starts a server, which stops as the test ends, with every
@@ -168,6 +171,35 @@ func (s *Server) StopAnswering() { s.silent.Store(true) }
 // nothing: the command never prints, ends or exits, as a script stuck on
 // a stale mount. By default exec is refused.
 func (s *Server) HangExec() { s.hangExec.Store(true) }
+
+// ServeExecSFTP serves SFTP rooted at dir when a client runs cmd on an exec
+// channel (for example "sudo /usr/lib/openssh/sftp-server").
+func (s *Server) ServeExecSFTP(cmd, dir string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.execSFTP == nil {
+		s.execSFTP = map[string]string{}
+	}
+	s.execSFTP[cmd] = dir
+}
+
+// FailExec accepts cmd on an exec channel, writes stderrMsg to stderr, sends
+// exit status 1 and closes the channel.
+func (s *Server) FailExec(cmd, stderrMsg string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.execErr == nil {
+		s.execErr = map[string]string{}
+	}
+	s.execErr[cmd] = stderrMsg
+}
+
+// ExecCommands returns the exec command strings received by the server so far.
+func (s *Server) ExecCommands() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.execCommands...)
+}
 
 // AcceptKey lets any user log in with the private key of key.
 func (s *Server) AcceptKey(key ssh.PublicKey) {
@@ -363,6 +395,30 @@ func (s *Server) session(nc ssh.NewChannel, closed func()) {
 					start(func() { s.serveSFTP(ch) })
 				}
 			case "exec":
+				var req struct{ Command string }
+				if ssh.Unmarshal(r.Payload, &req) == nil && !started {
+					s.mu.Lock()
+					s.execCommands = append(s.execCommands, req.Command)
+					sftpDir, okSFTP := s.execSFTP[req.Command]
+					errMsg, okErr := s.execErr[req.Command]
+					s.mu.Unlock()
+					if okSFTP {
+						r.Reply(true, nil)
+						start(func() { s.serveSFTPDir(ch, sftpDir) })
+						continue
+					}
+					if okErr {
+						r.Reply(true, nil)
+						start(func() {
+							defer ch.Close()
+							if errMsg != "" {
+								io.WriteString(ch.Stderr(), errMsg+"\n")
+							}
+							ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{1}))
+						})
+						continue
+					}
+				}
 				hang := s.hangExec.Load() && !started
 				r.Reply(hang, nil)
 				started = started || hang
@@ -375,8 +431,12 @@ func (s *Server) session(nc ssh.NewChannel, closed func()) {
 
 // serveSFTP serves the local file system on ch until the client is done.
 func (s *Server) serveSFTP(ch ssh.Channel) {
+	s.serveSFTPDir(ch, s.sftpDir)
+}
+
+func (s *Server) serveSFTPDir(ch ssh.Channel, dir string) {
 	defer ch.Close()
-	srv, err := sftp.NewServer(ch, sftp.WithServerWorkingDirectory(s.sftpDir))
+	srv, err := sftp.NewServer(ch, sftp.WithServerWorkingDirectory(dir))
 	if err != nil {
 		return
 	}

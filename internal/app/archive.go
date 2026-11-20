@@ -37,7 +37,7 @@ func (a *App) uploadMenuItems(m *ui.Menu, s *Session, dir string) {
 	if m.Item(locales.UploadFolder()).Chosen() {
 		a.pickAndUpload(s, dir, true)
 	}
-	if m.Item(locales.UploadAsArchive()).Chosen() {
+	if !s.sftpSudo && m.Item(locales.UploadAsArchive()).Chosen() {
 		a.pickAndUploadArchive(s, dir)
 	}
 }
@@ -53,8 +53,9 @@ func (a *App) downloadMenuItems(m *ui.Menu, s *Session, names []string) {
 	if m.Item(locales.DownloadTo()).Disabled(len(names) == 0).Chosen() {
 		a.pickAndDownload(s, names)
 	}
-	// Not for a single file, where it gains nothing.
-	if f.archivable(names) && m.Item(locales.DownloadAsArchive()).Chosen() {
+	// Not for a single file, where it gains nothing, nor in sudo mode where
+	// exec tar would run as the login user instead of the elevated SFTP user.
+	if !s.sftpSudo && f.archivable(names) && m.Item(locales.DownloadAsArchive()).Chosen() {
 		a.downloadFrom(s, f.cwd, names, "", true)
 	}
 }

@@ -1118,7 +1118,7 @@
   "tableTooLarge": "The file is too large for a server list (at most 10 MB).",
   "problemBadPort": "the port is not from 1 to 65535",
   "problemTooManyRows": "this row and those below not read: a list has at most 10,000",
-  "downloadsButton": "Downloads",
+  "downloadsButton": "Transfer list",
   "downloadFolder": "Download folder",
   "changeFolder": "Change…",
   "showInFinder": "Show in Finder",
@@ -1668,5 +1668,15 @@
   "errAgentNoAddress": "No SSH agent: SSH_AUTH_SOCK is not set. Enter the agent's address in Options › General.",
   "errAgentNoKeys": "The SSH agent at {addr} has no keys",
   "errAgentRefused": "The server refused every key in the SSH agent",
-  "errAgentSign": "The SSH agent did not sign the login (denied, or it failed): {error}"
+  "errAgentSign": "The SSH agent did not sign the login (denied, or it failed): {error}",
+  "sudoElevate": "Auto-switch to root (sudo)",
+  "sudoElevateHint": "Runs the shell command after login and starts SFTP via the SFTP server command. Requires passwordless sudo on the server.",
+  "fieldSudoShell": "Shell command",
+  "fieldSudoSftp": "SFTP server",
+  "sudoFileManager": "Toggle sudo file manager",
+  "sudoFileManagerOnTip": "File manager is using sudo ({cmd}). Click to switch back to normal user.",
+  "sudoFileManagerOffTip": "Click to switch file manager to sudo ({cmd}).",
+  "sudoFileManagerSwitching": "Switching file manager identity…",
+  "sudoFileManagerDisabledTip": "Enable sudo in connection settings to use this button.",
+  "sudoFileManagerWindowsTip": "Sudo mode is not available on Windows hosts."
 }

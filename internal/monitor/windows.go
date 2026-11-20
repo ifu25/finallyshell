@@ -29,6 +29,12 @@ var (
 	osCache = make(map[*ssh.Client]OSType)
 )
 
+// CachedOS returns the cached OS type for client, or OSTypeUnknown when it
+// has not been probed yet.
+func CachedOS(client *ssh.Client) OSType {
+	return getCachedOS(client)
+}
+
 func getCachedOS(client *ssh.Client) OSType {
 	if client == nil {
 		return OSTypeUnknown

@@ -166,7 +166,7 @@ func TestArchiveMenus(t *testing.T) {
 	if !j.archive || j.state != transferFailed || !errors.Is(j.err, remotefs.ErrNoShell) || !slices.Equal(j.srcs, []string{path.Join(remote, "site")}) {
 		t.Fatalf("job %+v", j)
 	}
-	a.bottomTab = 1
+	a.bottomTab = tabTransfers
 	tt.Frame()
 	if !tt.HasText(locales.TransferFailed(locales.ArchiveNoShell())) || !tt.HasText(locales.DownloadArchiveDirection()+" → "+p.downloads) {
 		t.Errorf("no failed archive row; texts %q", tt.Texts())
@@ -187,7 +187,7 @@ func TestArchiveMenus(t *testing.T) {
 	}
 
 	// Upload as archive, from the table's menu, and again over SFTP.
-	a.bottomTab = 0
+	a.bottomTab = tabFiles
 	tt.Frame()
 	local := t.TempDir()
 	writeTree(t, filepath.Join(local, "assets"), 6)
@@ -291,7 +291,7 @@ func TestArchiveTransfersTab(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	s.sftp = localSFTP(t)
 	a.active = 0
-	a.bottomTab = 1
+	a.bottomTab = tabTransfers
 	a.terminalPct = 45 // room for all the rows
 	demoArchiveTransfers(a, s)
 	tt := ui.NewTester(a.View, 1280, 820)

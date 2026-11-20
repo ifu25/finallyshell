@@ -324,12 +324,12 @@ func TestPanelTabsWheel(t *testing.T) {
 	if !ok {
 		t.Fatal("no Hide panel button")
 	}
-	// last is the part of the Commands tab's label in view.
+	// last is the part of the Network tab's label in view.
 	last := func() ui.Rect {
 		t.Helper()
-		r, ok := tt.Find(locales.TabCommands())
+		r, ok := tt.Find(locales.TabNetwork())
 		if !ok {
-			t.Fatalf("no Commands tab; texts %q", tt.Texts())
+			t.Fatalf("no Network tab; texts %q", tt.Texts())
 		}
 		return r
 	}
@@ -341,7 +341,7 @@ func TestPanelTabsWheel(t *testing.T) {
 		return last().W
 	}()
 	if r := last(); r.W >= full || a.panelTabsScroll.MaxX <= 0 {
-		t.Fatalf("Commands %+v in view at %v DIPs: nothing to scroll", r, a.rightWidth)
+		t.Fatalf("Network %+v in view at %v DIPs: nothing to scroll", r, a.rightWidth)
 	}
 	files, _ := tt.Find(locales.TabFiles())
 	saveShot(t, tt, "panel-right-tabs-start-en.png")
@@ -351,7 +351,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r := last(); r.W != full || r.X+r.W > hide.X {
-		t.Errorf("Commands at %+v after the wheel (%v wide), the buttons from %v", r, full, hide.X)
+		t.Errorf("Network at %+v after the wheel (%v wide), the buttons from %v", r, full, hide.X)
 	}
 	if h, _ := tt.Find(locales.HidePanel()); h != hide {
 		t.Errorf("Hide panel moved to %+v from %+v", h, hide)

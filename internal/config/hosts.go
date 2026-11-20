@@ -116,6 +116,15 @@ type Host struct {
 	// Bookmarks are the bookmarked directory paths on this host.
 	Bookmarks []Bookmark `json:"bookmarks,omitempty"`
 
+	// SudoEnabled enables automatic sudo elevation on connect: the shell
+	// runs SudoShellCommandOrDefault and the file panel starts SFTP via
+	// SudoSFTPCommandOrDefault. Off by default.
+	SudoEnabled bool `json:"sudoEnabled,omitempty"`
+	// SudoShellCommand overrides DefaultSudoShellCommand when non-empty.
+	SudoShellCommand string `json:"sudoShellCommand,omitempty"`
+	// SudoSFTPCommand overrides DefaultSudoSFTPCommand when non-empty.
+	SudoSFTPCommand string `json:"sudoSftpCommand,omitempty"`
+
 	extra extras
 }
 
@@ -128,6 +137,15 @@ type Bookmark struct {
 // DefaultTermType is the terminal type of a host that names none: what
 // the terminal is, Ghostty's VT core with 256 colors and more.
 const DefaultTermType = "xterm-256color"
+
+const (
+	// DefaultSudoShellCommand is the shell command sent after login when
+	// sudo elevation is enabled on a host.
+	DefaultSudoShellCommand = "sudo -i"
+	// DefaultSudoSFTPCommand is the SFTP server command run over an exec
+	// channel when the file panel operates in sudo mode.
+	DefaultSudoSFTPCommand = "sudo /usr/lib/openssh/sftp-server"
+)
 
 // PortOr22 is the host's port, 22 when unset.
 func (h *Host) PortOr22() int {
@@ -170,6 +188,24 @@ func (h *Host) MonitorEnabled() bool { return !h.NoMonitor }
 // RemembersPassword says whether the app keeps h's password, or its
 // key's passphrase, in the system's credential store.
 func (h *Host) RemembersPassword() bool { return !h.NoRememberPassword }
+
+// SudoShellCommandOrDefault returns the host's sudo shell command, or
+// DefaultSudoShellCommand when unset.
+func (h *Host) SudoShellCommandOrDefault() string {
+	if h == nil || strings.TrimSpace(h.SudoShellCommand) == "" {
+		return DefaultSudoShellCommand
+	}
+	return h.SudoShellCommand
+}
+
+// SudoSFTPCommandOrDefault returns the host's sudo SFTP server command,
+// or DefaultSudoSFTPCommand when unset.
+func (h *Host) SudoSFTPCommandOrDefault() string {
+	if h == nil || strings.TrimSpace(h.SudoSFTPCommand) == "" {
+		return DefaultSudoSFTPCommand
+	}
+	return h.SudoSFTPCommand
+}
 
 // Clone is a copy of h, its proxy, its tunnels and the keys this build
 // does not know included, sharing nothing with h, with the same ID: give

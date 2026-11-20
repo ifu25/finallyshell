@@ -35,8 +35,8 @@ func editorSpec(editing bool) WindowSpec {
 	return WindowSpec{
 		Kind:  WindowEditor,
 		Title: title,
-		Width: 680, Height: 600,
-		MinWidth: 600, MinHeight: 440,
+		Width: 960, Height: 725,
+		MinWidth: 720, MinHeight: 480,
 	}
 }
 
@@ -83,6 +83,9 @@ type connEditor struct {
 	keyPath, passphrase     string
 	remember                bool // in the system's credential store
 	monitor                 bool
+	sudoEnabled             bool
+	sudoShellCmd            string
+	sudoSFTPCmd             string
 	termType                string
 	backspace               config.BackspaceKey
 	delete                  config.DeleteKey
@@ -132,7 +135,11 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 		a.plat.FocusWindow(WindowEditor)
 		return
 	}
-	ed := &connEditor{port: "22", user: "root", auth: config.AuthPassword, remember: true, monitor: true}
+	ed := &connEditor{
+		port: "22", user: "root", auth: config.AuthPassword, remember: true, monitor: true,
+		sudoShellCmd: config.DefaultSudoShellCommand,
+		sudoSFTPCmd:  config.DefaultSudoSFTPCommand,
+	}
 	if h != nil {
 		ed.id = h.ID
 		ed.name, ed.addr, ed.notes = h.Name, h.Addr, h.Notes
@@ -148,6 +155,9 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 		}
 		ed.remember = h.RemembersPassword()
 		ed.monitor = h.MonitorEnabled()
+		ed.sudoEnabled = h.SudoEnabled
+		ed.sudoShellCmd = h.SudoShellCommandOrDefault()
+		ed.sudoSFTPCmd = h.SudoSFTPCommandOrDefault()
 		ed.termType, ed.backspace, ed.delete, ed.encoding = h.TermType, h.Backspace, h.Delete, h.Encoding
 	}
 	ed.proxy = a.proxyFieldsOf(h)
@@ -238,6 +248,15 @@ func (a *App) saveEditor() {
 	}
 	a.keepLogin(h, secret, ed.remember, ed.readingSecret)
 	h.NoMonitor = !ed.monitor
+	h.SudoEnabled = ed.sudoEnabled
+	h.SudoShellCommand = strings.TrimSpace(ed.sudoShellCmd)
+	if h.SudoShellCommand == config.DefaultSudoShellCommand {
+		h.SudoShellCommand = ""
+	}
+	h.SudoSFTPCommand = strings.TrimSpace(ed.sudoSFTPCmd)
+	if h.SudoSFTPCommand == config.DefaultSudoSFTPCommand {
+		h.SudoSFTPCommand = ""
+	}
 	h.TermType, h.Backspace, h.Delete, h.Encoding = strings.TrimSpace(ed.termType), ed.backspace, ed.delete, ed.encoding
 	if h.TermType == config.DefaultTermType {
 		h.TermType = ""
@@ -394,6 +413,15 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 			ui.Field(c, "", func() {
 				ui.Checkbox(c, &ed.monitor, locales.MonitorChannel())
 			}).Description(locales.MonitorChannelHint())
+			ui.Field(c, "", func() {
+				ui.Checkbox(c, &ed.sudoEnabled, locales.SudoElevate())
+			}).Description(locales.SudoElevateHint())
+			ui.Field(c, locales.FieldSudoShell(), func() {
+				input(ui.TextInput(c, &ed.sudoShellCmd).Placeholder(config.DefaultSudoShellCommand))
+			})
+			ui.Field(c, locales.FieldSudoSftp(), func() {
+				input(ui.TextInput(c, &ed.sudoSFTPCmd).Placeholder(config.DefaultSudoSFTPCommand))
+			})
 		})
 	})
 }

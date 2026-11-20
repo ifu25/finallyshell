@@ -44,11 +44,15 @@ type Session struct {
 	err    error // why it failed or closed; nil when the user disconnected
 	ip     string
 
-	client *ssh.Client
-	panes  paneTree // its terminals (panes.go)
-	stats  monitor.Stats
-	sftp   *sftp.Client
-	files  fileState
+	client        *ssh.Client
+	panes         paneTree // its terminals (panes.go)
+	stats         monitor.Stats
+	sftp          *sftp.Client // active SFTP client (userSFTP or sudoSFTP)
+	userSFTP      *sftp.Client // default SFTP subsystem client
+	sudoSFTP      *sftp.Client // elevated SFTP client opened via custom command
+	sftpSudo      bool         // true when the file panel uses sudoSFTP
+	sftpSwitching bool         // true while opening the other SFTP client
+	files         fileState
 
 	tunnels tunnelState // see tunnels.go
 	procs   procState   // the Processes tab, see processes.go
@@ -115,6 +119,7 @@ func (a *App) connect(s *Session, secret string) {
 		s.cancel()
 	}
 	s.status, s.err, s.hostKeyQ = statusConnecting, nil, nil
+	s.sftpSudo, s.sftpSwitching = false, false
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel, s.ctx = cancel, ctx
 	// Through the host's proxy or jump hosts, if any (see proxy.go):
@@ -158,6 +163,10 @@ func (a *App) connect(s *Session, secret string) {
 		if ctx.Err() != nil { // closed while connecting
 			client.Close()
 			return
+		}
+		useSudo := h.SudoEnabled && !isRemoteWindowsClient(client)
+		if !useSudo {
+			spec.sudoShell = ""
 		}
 		// One after the other, in the order of the tree, which the
 		// followers tell the server's shells apart by. The first pane's
@@ -225,7 +234,12 @@ func (a *App) connect(s *Session, secret string) {
 				})
 			})
 		}
-		sc, err := remotefs.NewClient(client)
+		var sc *sftp.Client
+		if useSudo {
+			sc, err = remotefs.NewClientWithCommand(ctx, client, h.SudoSFTPCommandOrDefault())
+		} else {
+			sc, err = remotefs.NewClient(client)
+		}
 		if err != nil {
 			a.post(func() { s.files.err = &sftpError{err} })
 			return
@@ -243,7 +257,13 @@ func (a *App) connect(s *Session, secret string) {
 				sc.Close()
 				return
 			}
+			if useSudo {
+				s.sudoSFTP = sc
+			} else {
+				s.userSFTP = sc
+			}
 			s.sftp = sc
+			s.sftpSudo = useSudo
 			if s.files.sort.Column == "" {
 				s.files.sort = a.fileSort()
 				s.files.sortedBy = s.files.sort
@@ -256,24 +276,30 @@ func (a *App) connect(s *Session, secret string) {
 // shellSpec is what a session's shells and their terminals take from the
 // settings, read on the UI thread, for the shells a goroutine opens.
 type shellSpec struct {
-	topts terminal.Options
-	pty   sshx.PTY
-	enc   config.Encoding
-	bs    config.BackspaceKey
-	del   config.DeleteKey
-	exec  bool // the host allows exec channels: the monitor, the shell's follower
+	topts     terminal.Options
+	pty       sshx.PTY
+	enc       config.Encoding
+	bs        config.BackspaceKey
+	del       config.DeleteKey
+	exec      bool   // the host allows exec channels: the monitor, the shell's follower
+	sudoShell string // command sent after the shell starts when sudo elevation is enabled
 }
 
 // shellSpec is the spec of h's shells as the settings have it now.
 func (a *App) shellSpec(h *config.Host) shellSpec {
 	bs, del := a.settings.HostBackspace(h), a.settings.HostDelete(h)
+	sudoShell := ""
+	if h.SudoEnabled {
+		sudoShell = h.SudoShellCommandOrDefault()
+	}
 	return shellSpec{
-		topts: a.terminalOptions(h),
-		pty:   sshx.PTY{Term: h.TermTypeOrDefault(), Erase: eraseChar(bs)},
-		enc:   a.settings.HostEncoding(h),
-		bs:    bs,
-		del:   del,
-		exec:  execAllowed(h),
+		topts:     a.terminalOptions(h),
+		pty:       sshx.PTY{Term: h.TermTypeOrDefault(), Erase: eraseChar(bs)},
+		enc:       a.settings.HostEncoding(h),
+		bs:        bs,
+		del:       del,
+		exec:      execAllowed(h),
+		sudoShell: sudoShell,
 	}
 }
 
@@ -297,6 +323,9 @@ func (a *App) openPaneShell(s *Session, p *pane, client *ssh.Client, spec shellS
 	if err != nil {
 		shell.Close()
 		return nil, &stepError{"terminal", err}
+	}
+	if spec.sudoShell != "" {
+		_, _ = topts.Conn.Write([]byte(spec.sudoShell + "\n"))
 	}
 	return term, nil
 }
@@ -370,10 +399,7 @@ func (s *Session) disconnect() {
 		s.hostKeyQ = nil
 	}
 	s.stopTunnels()
-	if s.sftp != nil {
-		s.sftp.Close()
-		s.sftp = nil
-	}
+	s.closeSFTP()
 	for _, p := range s.panes.panes() {
 		p.end()
 	}

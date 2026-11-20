@@ -162,12 +162,12 @@ func TestDownloadPopover(t *testing.T) {
 
 	// The Transfers tab shows the same jobs.
 	a.transfers.popover.open = false
-	a.bottomTab = 1
+	a.bottomTab = tabTransfers
 	tt.Frame()
 	if !tt.HasText("missing.txt") || !tt.HasText("report.txt") {
 		t.Errorf("the tab differs; texts %q", tt.Texts())
 	}
-	a.bottomTab = 0
+	a.bottomTab = tabFiles
 	a.transfers.popover.open = true
 	tt.Frame()
 

@@ -423,11 +423,11 @@ func (a *App) terminalOverPanel(c *ui.Context) {
 // row's panelTab and bottomTabs.
 const (
 	tabFiles = iota
+	tabCommands
 	tabTransfers
 	tabTunnels
 	tabProcesses
 	tabNetwork
-	tabCommands
 )
 
 // bottomTab is a tab of the bottom panel: its label, and its page.
@@ -448,11 +448,11 @@ func (a *App) bottomTabs() []bottomTab {
 	}
 	return []bottomTab{
 		tabFiles:     {locales.TabFiles(), a.filePanel},
+		tabCommands:  {locales.TabCommands(), a.quickPanel},
 		tabTransfers: {transfersLabel, a.transferPanel},
 		tabTunnels:   {tunnelsLabel, a.tunnelPanel},
 		tabProcesses: {locales.TabProcesses(), a.processPanel},
 		tabNetwork:   {locales.TabNetwork(), a.networkPanel},
-		tabCommands:  {locales.TabCommands(), a.quickPanel},
 	}
 }
 

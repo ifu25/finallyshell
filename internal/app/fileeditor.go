@@ -54,6 +54,7 @@ const (
 type editTab struct {
 	id    int64
 	sess  *Session
+	sudo  bool   // whether the file was opened through the session's sudo SFTP client
 	host  string // the host's title, as the window shows it
 	path  string
 	state editTabState
@@ -201,7 +202,7 @@ func (a *App) openRemoteFile(s *Session, p string) {
 	i := slices.IndexFunc(fe.tabs, func(t *editTab) bool { return t.sess == s && t.path == p })
 	if i < 0 {
 		fe.nextID++
-		t := &editTab{id: fe.nextID, sess: s, host: s.label(), path: p, enc: encUTF8, savedEnc: encUTF8}
+		t := &editTab{id: fe.nextID, sess: s, sudo: s.sftpSudo, host: s.label(), path: p, enc: encUTF8, savedEnc: encUTF8}
 		fe.tabs = append(fe.tabs, t)
 		i = len(fe.tabs) - 1
 		a.loadTab(t, false)
@@ -212,8 +213,9 @@ func (a *App) openRemoteFile(s *Session, p string) {
 }
 
 // sftpFor is the SFTP client t saves and reads with: its session's, while
-// it is connected. A tab whose session was closed takes another session
-// to the same host that is.
+// it is connected. A tab opened under sudo prefers the session's sudo SFTP
+// client even if the file panel switched back to the normal user. A tab
+// whose session was closed takes another session to the same host that is.
 func (a *App) sftpFor(t *editTab) *sftp.Client {
 	if !slices.Contains(a.sessions, t.sess) && t.sess.Host != nil {
 		for _, s := range a.sessions {
@@ -223,7 +225,13 @@ func (a *App) sftpFor(t *editTab) *sftp.Client {
 			}
 		}
 	}
-	if s := t.sess; slices.Contains(a.sessions, s) && s.status == statusConnected && s.sftp != nil {
+	if s := t.sess; slices.Contains(a.sessions, s) && s.status == statusConnected {
+		if t.sudo && s.sudoSFTP != nil {
+			return s.sudoSFTP
+		}
+		if !t.sudo && s.userSFTP != nil {
+			return s.userSFTP
+		}
 		return s.sftp
 	}
 	return nil

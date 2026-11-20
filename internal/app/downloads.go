@@ -186,7 +186,7 @@ func (a *App) openDownload(t *transferJob) {
 // with the count of transfers under way on it, and its popover.
 func (a *App) downloadsButton(c *ui.Context) {
 	p := &a.transfers.popover
-	b := widgets.IconButtonBadge(c, "circle-arrow-down", locales.DownloadsButton(), a.transfers.active())
+	b := widgets.IconButtonBadge(c, "circle-transfers", locales.DownloadsButton(), a.transfers.active())
 	if b.Clicked() {
 		p.open = !p.open
 	}

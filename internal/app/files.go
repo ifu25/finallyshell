@@ -87,6 +87,13 @@ func (a *App) openDir(s *Session, dir string) { a.listDir(s, dir, false) }
 // when dir can't be read, as when it follows the shell into a folder
 // SFTP can't open.
 func (a *App) listDir(s *Session, dir string, quiet bool) {
+	a.listDirMode(s, dir, quiet, false)
+}
+
+// listDirMode is listDir; fallbackHome retries the SFTP client's working
+// directory when dir cannot be read (for example after switching from sudo
+// mode out of /root back to a normal user).
+func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 	if s.sftp == nil {
 		return
 	}
@@ -100,18 +107,25 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 	sc := s.sftp
 	go func() {
 		entries, err := remotefs.ReadDir(sc, dir)
+		home := ""
+		if err != nil {
+			home, _ = sc.Getwd()
+		}
 		a.post(func() {
+			if sc != s.sftp {
+				return
+			}
 			f.loading = false
 			if err != nil {
-				if s.Host != nil && s.Host.LastDir == dir {
-					if home, hErr := s.sftp.Getwd(); hErr == nil && home != "" && home != dir {
+				if (fallbackHome || (s.Host != nil && s.Host.LastDir == dir)) && home != "" && home != dir {
+					if s.Host != nil && s.Host.LastDir == dir {
 						s.Host.LastDir = home
 						if a.saveHosts != nil {
 							a.saveHosts(a.hosts)
 						}
-						a.openDir(s, home)
-						return
 					}
+					a.openDir(s, home)
+					return
 				}
 				if !quiet {
 					f.err = &dirError{dir, err}
@@ -179,6 +193,9 @@ func (a *App) loadSubdirs(s *Session, dir string) {
 	go func() {
 		entries, err := remotefs.ReadDir(sc, dir)
 		a.post(func() {
+			if sc != s.sftp {
+				return
+			}
 			delete(f.treeBusy, dir)
 			if err != nil {
 				f.subdirs[dir] = []string{}
@@ -217,9 +234,9 @@ func entryKind(e remotefs.Entry) string {
 func fileColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "name", Title: locales.ColName(), MinWidth: 160, Sortable: true},
+		{ID: "modified", Title: locales.ColModified(), Width: 140, Sortable: true},
 		{ID: "size", Title: locales.ColSize(), Width: 90, Align: ui.End, Sortable: true},
 		{ID: "type", Title: locales.ColType(), Width: 90, Sortable: true},
-		{ID: "modified", Title: locales.ColModified(), Width: 140, Sortable: true},
 		{ID: "perms", Title: locales.ColPermissions(), Width: 100, Sortable: true},
 		{ID: "owner", Title: locales.ColOwner(), Width: 96, Sortable: true},
 	}
@@ -355,11 +372,12 @@ func (a *App) filePanel(c *ui.Context) {
 	panel := ui.Column(c.Key(s.ID)).Grow(1)
 	panel.Children(func() {
 		ui.Row(c).Padding(4, 8).Gap(4).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
+			a.sftpModeButton(c, s)
 			if ui.TextInput(c, &f.pathEdit).Grow(1).Submitted() {
 				a.openDir(s, f.pathEdit)
 			}
 			ui.Row(c).Gap(1).Children(func() {
-				openBtn := widgets.IconButton(c, "folder", locales.OpenDirectory()+" (Ctrl+O)")
+				openBtn := widgets.IconButton(c, "folder-open-star", locales.OpenDirectory()+" (Ctrl+O)")
 				openBtn.ContextMenu(func(m *ui.Menu) { a.bookmarksMenu(m, s) })
 				if openBtn.Clicked() {
 					a.openOpenDirDialog(s)
@@ -378,6 +396,7 @@ func (a *App) filePanel(c *ui.Context) {
 					a.openDir(s, home)
 				}
 			}
+			widgets.IconButton(c, "arrow-down-up", locales.SortBy()).Menu(func(m *ui.Menu) { a.sortMenu(m, s) })
 			a.followButton(c, s)
 			ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
 			// Their context menus also have the archive transfers.
@@ -397,8 +416,7 @@ func (a *App) filePanel(c *ui.Context) {
 			if dl.Clicked() && len(names) > 0 {
 				a.download(s, names, "")
 			}
-			widgets.IconButton(c, "arrow-down-up", locales.SortBy()).Menu(func(m *ui.Menu) { a.sortMenu(m, s) })
-			if f.loading {
+			if f.loading || s.sftpSwitching {
 				ui.Spinner(c)
 			}
 			ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
@@ -524,14 +542,14 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 					}
 				})
 			case 1:
+				ui.Text(c, e.ModTime.Format("2006/01/02 15:04")).SingleLine()
+			case 2:
 				// A broken link has no file to measure.
 				if !e.IsDir() && !e.Broken {
 					ui.Text(c, formatSize(e.Size))
 				}
-			case 2:
-				ui.Text(c, entryKind(e)).SingleLine()
 			case 3:
-				ui.Text(c, e.ModTime.Format("2006/01/02 15:04")).SingleLine()
+				ui.Text(c, entryKind(e)).SingleLine()
 			case 4:
 				ui.Text(c, e.Mode.Perm().String()).Font("monospace")
 			case 5:

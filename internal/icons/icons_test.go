@@ -64,6 +64,8 @@ func TestAgentIcons(t *testing.T) {
 		draw(n, Agent(n))
 	}
 	draw("bot", Get("bot"))
+	draw("folder-open-star", Get("folder-open-star"))
+	draw("circle-transfers", Get("circle-transfers"))
 }
 
 func near(a, b uint8) bool { return max(a, b)-min(a, b) < 24 }
