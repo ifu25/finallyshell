@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -135,6 +136,70 @@ func quickRows(hosts []*config.Host, recent int) []quickRow {
 	return rows
 }
 
+func (a *App) quickSort() ui.SortOrder {
+	col := a.settings.QuickSortColumn
+	switch col {
+	case "name", "host", "user":
+	default:
+		return ui.SortOrder{}
+	}
+	return ui.SortOrder{
+		Column:     col,
+		Descending: a.settings.QuickSortDescending,
+	}
+}
+
+func (a *App) setQuickSort(s ui.SortOrder) {
+	if a.settings.QuickSortColumn == s.Column && a.settings.QuickSortDescending == s.Descending {
+		return
+	}
+	a.settings.QuickSortColumn = s.Column
+	a.settings.QuickSortDescending = s.Descending
+	if a.saveSettings != nil {
+		a.saveSettings(a.settings)
+	}
+}
+
+func nextQuickSort(cur ui.SortOrder, col string) ui.SortOrder {
+	if cur.Column != col {
+		return ui.SortOrder{Column: col}
+	}
+	if !cur.Descending {
+		return ui.SortOrder{Column: col, Descending: true}
+	}
+	return ui.SortOrder{}
+}
+
+func sortQuickHosts(hosts []*config.Host, sort ui.SortOrder) {
+	if sort.Column == "" {
+		return
+	}
+	slices.SortStableFunc(hosts, func(x, y *config.Host) int {
+		var n int
+		switch sort.Column {
+		case "name":
+			n = strings.Compare(strings.ToLower(x.Title()), strings.ToLower(y.Title()))
+		case "host":
+			n = strings.Compare(strings.ToLower(x.Addr), strings.ToLower(y.Addr))
+			if n == 0 {
+				n = cmp.Compare(x.PortOr22(), y.PortOr22())
+			}
+		case "user":
+			n = strings.Compare(strings.ToLower(x.User), strings.ToLower(y.User))
+		}
+		return sortDir(n, sort)
+	})
+}
+
+func quickRowsFor(store *config.Store, query string, sort ui.SortOrder) []quickRow {
+	hosts, recent := quickHosts(store, query)
+	if sort.Column == "" {
+		return quickRows(hosts, recent)
+	}
+	sortQuickHosts(hosts, sort)
+	return quickRows(hosts, 0)
+}
+
 // hostRows are the indexes of the rows of hosts, past the headers.
 func hostRows(rows []quickRow) []int {
 	var out []int
@@ -213,7 +278,8 @@ func localButton(c *ui.Context) ui.Element {
 // quickConnect is the list of hosts to connect to from tab, with its
 // search, and the buttons under it: a local terminal opens from it too.
 func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
-	rows := quickRows(quickHosts(a.hosts, st.query))
+	sort := a.quickSort()
+	rows := quickRowsFor(a.hosts, st.query, sort)
 	hostAt := hostRows(rows)
 	if st.row >= len(rows) {
 		st.row = -1
@@ -230,7 +296,7 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 		ui.Text(c, locales.QuickConnect()).FontSize(16).Bold().Grow(1)
 		search := ui.SearchField(c, &st.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Width(300).AutoFocus()
 		if search.Changed() {
-			rows = quickRows(quickHosts(a.hosts, st.query))
+			rows = quickRowsFor(a.hosts, st.query, sort)
 			hostAt = hostRows(rows)
 			st.row = -1
 			if st.query != "" && len(hostAt) > 0 {
@@ -255,9 +321,25 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 	})
 	ui.Column(c).Grow(1).MinHeight(0).Border(1, theme.Border).Radius(6).Clip().Children(func() {
 		// The list pads its rows by 4 more.
-		ui.Row(c).Gap(12).Padding(6, 16).Background(colors.tableHead).BorderWidth(0, 0, 1, 0).BorderColor(theme.Border).Children(func() {
-			quickColumns(c, theme.TextMuted, locales.HostColName(), locales.HostColHost(), locales.HostColUser())
-		})
+		if next, changed := a.quickSortHeader(c, sort); changed {
+			var selectedHost *config.Host
+			if st.row >= 0 && st.row < len(rows) {
+				selectedHost = rows[st.row].host
+			}
+			a.setQuickSort(next)
+			sort = next
+			rows = quickRowsFor(a.hosts, st.query, sort)
+			hostAt = hostRows(rows)
+			st.row = -1
+			if selectedHost != nil {
+				for _, idx := range hostAt {
+					if rows[idx].host == selectedHost {
+						st.row = idx
+						break
+					}
+				}
+			}
+		}
 		st.list.Selected = &st.row
 		st.list.Key = func(i int) any {
 			if rows[i].host == nil {
@@ -295,7 +377,7 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 				if h.PortOr22() != 22 {
 					addr += ":" + strconv.Itoa(h.PortOr22())
 				}
-				quickColumns(c, color, "", addr, h.User)
+				quickHostColumns(c, color, addr, h.User)
 			})
 		}).Grow(1).Padding(4).Children(func() {
 			// Only a search lists nothing: with no hosts, the page is
@@ -326,12 +408,55 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 	}
 }
 
-// quickColumns lays out the columns of a quick connect row, past the
-// first for name == "": the name, the host and the user.
-func quickColumns(c *ui.Context, color ui.Color, name, host, user string) {
-	if name != "" {
-		ui.Text(c, name).SingleLine().TextColor(color).Grow(3).Basis(0).MinWidth(0)
+func (a *App) quickSortHeader(c *ui.Context, sort ui.SortOrder) (ui.SortOrder, bool) {
+	cols := []struct {
+		id    string
+		title string
+		grow  float32
+	}{
+		{"name", locales.HostColName(), 3},
+		{"host", locales.HostColHost(), 3},
+		{"user", locales.HostColUser(), 2},
 	}
+	next, changed := sort, false
+	ui.Row(c).Gap(12).Padding(6, 16).Background(colors.tableHead).BorderWidth(0, 0, 1, 0).BorderColor(theme.Border).Children(func() {
+		for _, def := range cols {
+			col := ui.Row(c).Grow(def.grow).Basis(0).MinWidth(0).Gap(4).AlignItems(ui.Center).
+				Cursor(ui.CursorPointer).Role(ui.RoleColumnHeader).Label(def.title)
+			dir := ui.SortNone
+			if sort.Column == def.id {
+				if sort.Descending {
+					dir = ui.SortDescending
+				} else {
+					dir = ui.SortAscending
+				}
+			}
+			col.Sort(dir)
+			textColor := theme.TextMuted
+			if col.Hovered() || sort.Column == def.id {
+				textColor = theme.Text
+			}
+			if col.Clicked() {
+				next = nextQuickSort(sort, def.id)
+				changed = true
+			}
+			col.Children(func() {
+				ui.Text(c, def.title).SingleLine().TextColor(textColor).Shrink(1).MinWidth(0)
+				if sort.Column == def.id {
+					icon := "chevron-up"
+					if sort.Descending {
+						icon = "chevron-down"
+					}
+					ui.Icon(c, icons.Get(icon)).FontSize(12).TextColor(theme.TextMuted).Shrink(0)
+				}
+			})
+		}
+	})
+	return next, changed
+}
+
+// quickHostColumns lays out the host and user columns of a quick connect row.
+func quickHostColumns(c *ui.Context, color ui.Color, host, user string) {
 	ui.Text(c, host).SingleLine().TextColor(color).Grow(3).Basis(0).MinWidth(0)
 	ui.Text(c, user).SingleLine().TextColor(color).Grow(2).Basis(0).MinWidth(0)
 }

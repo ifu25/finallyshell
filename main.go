@@ -285,6 +285,7 @@ func main() {
 			Height:    820,
 			MinWidth:  900,
 			MinHeight: 560,
+			Maximized: true,
 			Content:   ui.View(a.View),
 		})
 		plat.win.OnLeaveFullScreen(a.WindowLeftFullScreen)

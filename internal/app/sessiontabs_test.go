@@ -116,3 +116,63 @@ func TestSessionTabBarOverflowScroll(t *testing.T) {
 		t.Fatalf("expected horizontal scroll offset > 0 after wheel, got %.1f", a.sessionTabsScroll.X)
 	}
 }
+
+// TestSessionTabMiddleClickClose verifies that middle-clicking a session tab
+// closes it on release inside the tab, without activating an inactive tab, and
+// ignores releases outside the tab or canceled presses.
+func TestSessionTabMiddleClickClose(t *testing.T) {
+	a, _ := testApp(t)
+	demoSession(a, "alpha", "10.0.0.1")
+	bravo := demoSession(a, "bravo", "10.0.0.2")
+	demoSession(a, "charlie", "10.0.0.3")
+	a.active = 1 // bravo is active
+	tt := ui.NewTester(a.View, 1280, 820)
+	tt.Frame()
+
+	// Middle-clicking an inactive tab (alpha) closes it while keeping bravo active.
+	ax, ay := tabCenter(t, tt, "alpha")
+	tt.Move(ax, ay)
+	tt.PressButton(2, ax, ay)
+	tt.Frame()
+	tt.ReleaseButton(2, ax, ay)
+	tt.Frame()
+	if got, want := rowNames(a), []string{"bravo", "charlie"}; !slices.Equal(got, want) {
+		t.Fatalf("after middle-click alpha: got %q, want %q", got, want)
+	}
+	if a.current() != bravo {
+		t.Fatalf("active session changed to %v, want bravo", a.current())
+	}
+
+	// Releasing outside the tab does not close it.
+	cx, cy := tabCenter(t, tt, "charlie")
+	tt.Move(cx, cy)
+	tt.PressButton(2, cx, cy)
+	tt.Frame()
+	tt.Move(cx, cy+100)
+	tt.ReleaseButton(2, cx, cy+100)
+	tt.Frame()
+	if got, want := rowNames(a), []string{"bravo", "charlie"}; !slices.Equal(got, want) {
+		t.Fatalf("after middle-release outside charlie: got %q, want %q", got, want)
+	}
+
+	// Canceling the press does not close it.
+	tt.Move(cx, cy)
+	tt.PressButton(2, cx, cy)
+	tt.Frame()
+	tt.CancelPress()
+	tt.Frame()
+	if got, want := rowNames(a), []string{"bravo", "charlie"}; !slices.Equal(got, want) {
+		t.Fatalf("after canceled middle-press: got %q, want %q", got, want)
+	}
+
+	// Middle-clicking the active tab closes it too.
+	bx, by := tabCenter(t, tt, "bravo")
+	tt.Move(bx, by)
+	tt.PressButton(2, bx, by)
+	tt.Frame()
+	tt.ReleaseButton(2, bx, by)
+	tt.Frame()
+	if got, want := rowNames(a), []string{"charlie"}; !slices.Equal(got, want) {
+		t.Fatalf("after middle-click bravo: got %q, want %q", got, want)
+	}
+}

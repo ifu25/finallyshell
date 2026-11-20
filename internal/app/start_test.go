@@ -565,3 +565,85 @@ func TestStartPageShots(t *testing.T) {
 		})
 	}
 }
+
+func TestStartPageSort(t *testing.T) {
+	a, _, tt, _ := startApp(t)
+	saved := 0
+	a.saveSettings = func(config.Settings) error { saved++; return nil }
+
+	// Click Name column header -> ascending by title.
+	if err := tt.Click(locales.HostColName()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.settings.QuickSortColumn != "name" || a.settings.QuickSortDescending || saved != 1 {
+		t.Fatalf("after name click: col=%q desc=%v saved=%d", a.settings.QuickSortColumn, a.settings.QuickSortDescending, saved)
+	}
+	if tt.HasText(locales.RecentHosts()) || tt.HasText(locales.OtherHosts()) {
+		t.Error("section headers shown while sorted by column")
+	}
+	shownInOrder(t, tt, "10.0.0.30", "ci.example.net", "10.0.0.12", "legacy.example.org", "app.example.net", "staging.example.com", "203.0.113.10")
+
+	// Click Name again -> descending by title.
+	if err := tt.Click(locales.HostColName()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.settings.QuickSortColumn != "name" || !a.settings.QuickSortDescending {
+		t.Fatalf("after second name click: col=%q desc=%v", a.settings.QuickSortColumn, a.settings.QuickSortDescending)
+	}
+	shownInOrder(t, tt, "203.0.113.10", "staging.example.com", "app.example.net", "legacy.example.org", "10.0.0.12", "ci.example.net", "10.0.0.30")
+
+	// Click Host -> ascending by address.
+	if err := tt.Click(locales.HostColHost()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.settings.QuickSortColumn != "host" || a.settings.QuickSortDescending {
+		t.Fatalf("after host click: col=%q desc=%v", a.settings.QuickSortColumn, a.settings.QuickSortDescending)
+	}
+	shownInOrder(t, tt, "10.0.0.12", "10.0.0.30", "203.0.113.10", "app.example.net", "ci.example.net", "legacy.example.org", "staging.example.com")
+
+	// Search preserves active sort order.
+	if err := tt.Click(locales.SearchHosts()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("example")
+	tt.Frame()
+	shownInOrder(t, tt, "app.example.net", "ci.example.net", "legacy.example.org", "staging.example.com")
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Key(0, ui.KeyBackspace)
+	tt.Frame()
+
+	// Click User -> ascending by user, then descending by user, then back to default.
+	if err := tt.Click(locales.HostColUser()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.settings.QuickSortColumn != "user" || a.settings.QuickSortDescending {
+		t.Fatalf("after user click: col=%q desc=%v", a.settings.QuickSortColumn, a.settings.QuickSortDescending)
+	}
+	shownInOrder(t, tt, "10.0.0.30", "legacy.example.org", "staging.example.com", "10.0.0.12", "203.0.113.10", "ci.example.net", "app.example.net")
+
+	// Opening another new tab inherits the remembered sort order.
+	a.NewTab()
+	tt.Frame()
+	shownInOrder(t, tt, "10.0.0.30", "legacy.example.org", "staging.example.com", "10.0.0.12", "203.0.113.10", "ci.example.net", "app.example.net")
+
+	// Two more clicks on User -> descending, then cleared back to default Recent/Other order.
+	if err := tt.Click(locales.HostColUser()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.settings.QuickSortDescending {
+		t.Fatal("expected descending on second user click")
+	}
+	if err := tt.Click(locales.HostColUser()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.settings.QuickSortColumn != "" || a.settings.QuickSortDescending {
+		t.Fatalf("expected sort cleared on third click, got col=%q desc=%v", a.settings.QuickSortColumn, a.settings.QuickSortDescending)
+	}
+	shownInOrder(t, tt, locales.RecentHosts(), "10.0.0.12", "203.0.113.10", "10.0.0.30", locales.OtherHosts(), "app.example.net", "ci.example.net", "staging.example.com", "legacy.example.org")
+}

@@ -234,6 +234,11 @@ type Settings struct {
 	// FileSortDescending is whether files were last sorted descending.
 	FileSortDescending bool `json:"fileSortDescending,omitempty"`
 
+	// QuickSortColumn is the column last chosen to sort hosts on the Quick Connect page.
+	QuickSortColumn string `json:"quickSortColumn,omitempty"`
+	// QuickSortDescending is whether Quick Connect was last sorted descending.
+	QuickSortDescending bool `json:"quickSortDescending,omitempty"`
+
 	// SharedBookmarks are bookmarked directories shared across all hosts.
 	// A pointer keeps Settings comparable.
 	SharedBookmarks *[]Bookmark `json:"sharedBookmarks,omitempty"`

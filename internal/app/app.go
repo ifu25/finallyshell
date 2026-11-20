@@ -142,6 +142,7 @@ type App struct {
 	sessions          []*Session // new tabs included
 	active            int
 	lastActiveTab     *Session
+	midCloseTab       *Session
 	sessionTabsScroll ui.ScrollState
 	start             startState // the start page shown while no row is selected
 

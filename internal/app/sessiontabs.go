@@ -97,6 +97,28 @@ func (a *App) sessionTab(c *ui.Context, tabs ui.TabsParts, i int, s *Session, ac
 	if !s.isPanelTab() && !renaming {
 		tab.Drag(s)
 	}
+	// Middle-clicking a tab closes it on release inside the tab, without
+	// activating or dragging it.
+	b := tab.Bounds()
+	tab.HandleInput(func(ev ui.InputEvent) bool {
+		switch ev.Kind {
+		case ui.InputPointerDown:
+			if ev.Button == 2 {
+				a.midCloseTab = s
+				return true
+			}
+		case ui.InputPointerUp:
+			if ev.Button == 2 {
+				target := a.midCloseTab
+				a.midCloseTab = nil
+				if !ev.Canceled && target == s && ev.X >= 0 && ev.Y >= 0 && ev.X < b.W && ev.Y < b.H {
+					a.closeSession(s)
+				}
+				return true
+			}
+		}
+		return false
+	})
 
 	var dropSide int // -1 left, +1 right
 	if dragged, ok := ui.DragOver[*Session](tab); ok && dragged != s {
