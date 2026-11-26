@@ -28,9 +28,10 @@ type fileState struct {
 	sort     ui.SortOrder
 	sortedBy ui.SortOrder
 
-	// reveal is a name to choose in the table once cwd is read again: a
-	// file just renamed or made.
-	reveal string
+	// reveal holds entry names to choose and scroll into view once cwd is
+	// read again: a file just renamed, made, or uploaded.
+	reveal  []string
+	listSeq uint64
 
 	tree     ui.OutlineState[string]
 	treeRow  int
@@ -99,6 +100,8 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 	}
 	dir = path.Clean(dir)
 	f := &s.files
+	f.listSeq++
+	seq := f.listSeq
 	f.loading = true
 	if !quiet {
 		f.err = nil
@@ -112,7 +115,7 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 			home, _ = sc.Getwd()
 		}
 		a.post(func() {
-			if sc != s.sftp {
+			if sc != s.sftp || seq != f.listSeq {
 				return
 			}
 			f.loading = false
@@ -130,6 +133,7 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 				if !quiet {
 					f.err = &dirError{dir, err}
 					f.pathEdit = f.cwd
+					f.reveal = nil
 				}
 				return
 			}
@@ -137,6 +141,8 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 			if dir != f.cwd {
 				f.chosen.Clear()
 				f.row = -1
+				f.reveal = nil
+				f.table.ScrollTo(0, ui.Start)
 			}
 			f.cwd, f.pathEdit, f.entries = dir, dir, entries
 			if f.sort.Column == "" {
@@ -150,13 +156,37 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 					a.saveHosts(a.hosts)
 				}
 			}
-			if i := slices.IndexFunc(f.entries, func(e remotefs.Entry) bool { return e.Name == f.reveal }); f.reveal != "" && i >= 0 {
-				f.chosen.Clear()
-				f.chosen.Add(f.reveal)
-				f.row = i
-				f.table.ScrollIntoView(i)
+			if len(f.reveal) > 0 {
+				first := -1
+				var matched []string
+				for i, e := range f.entries {
+					if slices.Contains(f.reveal, e.Name) {
+						if first < 0 {
+							first = i
+						}
+						matched = append(matched, e.Name)
+					}
+				}
+				if first < 0 {
+					for i, e := range f.entries {
+						if slices.ContainsFunc(f.reveal, func(name string) bool { return strings.EqualFold(e.Name, name) }) {
+							if first < 0 {
+								first = i
+							}
+							matched = append(matched, e.Name)
+						}
+					}
+				}
+				if first >= 0 {
+					f.chosen.Clear()
+					for _, name := range matched {
+						f.chosen.Add(name)
+					}
+					f.row = first
+					f.table.ScrollIntoView(first)
+				}
+				f.reveal = nil
 			}
-			f.reveal = ""
 			// Open the tree down to the directory.
 			for p := dir; ; p = path.Dir(p) {
 				f.tree.Open.Add(p)
@@ -174,9 +204,16 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 	}()
 }
 
-// refreshIfShowing lists dir again when the session shows it.
-func (a *App) refreshIfShowing(s *Session, dir string) {
+// refreshIfShowing lists dir again when the session shows it, revealing any
+// given entry names once the refreshed listing arrives.
+func (a *App) refreshIfShowing(s *Session, dir string, reveal ...string) {
+	dir = path.Clean(dir)
 	if s.files.cwd == dir {
+		for _, name := range reveal {
+			if name != "" && !slices.Contains(s.files.reveal, name) {
+				s.files.reveal = append(s.files.reveal, name)
+			}
+		}
 		a.openDir(s, dir)
 	}
 	delete(s.files.subdirs, dir)
@@ -514,6 +551,7 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 	entries := f.entries
 	f.table.Selected = &f.row
 	f.table.Selection = &f.chosen
+	f.table.KeepOffset = true
 	f.table.Key = func(i int) any { return entries[i].Name }
 	f.table.Label = func(i int) string { return entries[i].Name }
 	zone := ui.Column(c).Fill()

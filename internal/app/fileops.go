@@ -212,11 +212,11 @@ func (a *App) filesChanged(d *fileDialog, made string, gone []string, err error)
 		if within(cwd, old) {
 			cwd = made + strings.TrimPrefix(cwd, old)
 		} else if cwd == d.dir {
-			f.reveal = path.Base(made)
+			f.reveal = []string{path.Base(made)}
 		}
 	case opMkdir, opCreate:
 		if err == nil && cwd == d.dir {
-			f.reveal = path.Base(made)
+			f.reveal = []string{path.Base(made)}
 		}
 	case opDelete:
 		for _, p := range gone {

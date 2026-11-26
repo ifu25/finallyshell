@@ -80,6 +80,24 @@ func (t *transferJob) name() string {
 
 func (t *transferJob) finished() bool { return t.state >= transferDone }
 
+// uploadedNames returns the top-level entry names created in dstDir by an
+// upload transfer.
+func (t *transferJob) uploadedNames() []string {
+	if len(t.srcs) > 0 {
+		names := make([]string, 0, len(t.srcs))
+		for _, src := range t.srcs {
+			if base := filepath.Base(src); base != "" && base != "." && base != string(filepath.Separator) {
+				names = append(names, base)
+			}
+		}
+		return names
+	}
+	if base := filepath.Base(t.src); base != "" && base != "." && base != string(filepath.Separator) {
+		return []string{base}
+	}
+	return nil
+}
+
 type transferQueue struct {
 	jobs    []*transferJob
 	running int
@@ -300,7 +318,11 @@ func (a *App) run(t *transferJob) {
 				t.state, t.err = transferFailed, err
 			}
 			if t.dir == upload {
-				a.refreshIfShowing(t.sess, t.dstDir)
+				var reveal []string
+				if err == nil {
+					reveal = t.uploadedNames()
+				}
+				a.refreshIfShowing(t.sess, t.dstDir, reveal...)
 			}
 			a.pump()
 			a.showTransfers()
