@@ -201,6 +201,7 @@ func (a *App) filesChanged(d *fileDialog, made string, gone []string, err error)
 				f.tree.Open.Add(to + strings.TrimPrefix(k, from))
 			}
 		}
+		f.rewriteHistory(from, to)
 	}
 	switch d.op {
 	case opRename:

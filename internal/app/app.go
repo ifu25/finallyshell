@@ -468,9 +468,17 @@ func (a *App) bottomPanel(c *ui.Context, tab *int) {
 			tabs[*tab].page(c)
 		}
 	})
-	if *tab == tabFiles && col.Shortcut(0, ui.KeyF5) && !c.ShortcutRepeated() {
-		if s := a.connSession(); s != nil && !s.isNewTab() && !s.isLocal() && s.files.cwd != "" {
-			a.openDir(s, s.files.cwd)
+	if *tab == tabFiles {
+		if s := a.connSession(); s != nil && !s.isNewTab() && !s.isLocal() {
+			if col.Shortcut(0, ui.KeyF5) && !c.ShortcutRepeated() && s.files.cwd != "" {
+				a.openDir(s, s.files.cwd)
+			}
+			if col.Shortcut(0, ui.KeyBack) && !c.ShortcutRepeated() {
+				a.goBack(s)
+			}
+			if col.Shortcut(0, ui.KeyForward) && !c.ShortcutRepeated() {
+				a.goForward(s)
+			}
 		}
 	}
 }

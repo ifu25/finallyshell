@@ -15,6 +15,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+const maxFileHistory = 100
+
 // fileState is the file panel of a session.
 type fileState struct {
 	cwd      string
@@ -32,6 +34,12 @@ type fileState struct {
 	// read again: a file just renamed, made, or uploaded.
 	reveal  []string
 	listSeq uint64
+
+	// Navigation history of visited directories (oldest first).
+	history           []string
+	historyIdx        int
+	historyPending    bool
+	pendingHistoryIdx int
 
 	tree     ui.OutlineState[string]
 	treeRow  int
@@ -65,9 +73,102 @@ func (f *fileState) init() {
 	f.treeBusy = map[string]bool{}
 	f.row = -1
 	f.treeRow = -1
+	f.history = nil
+	f.historyIdx = -1
+	f.historyPending = false
+	f.pendingHistoryIdx = 0
 	f.tree.Open.Add("/")
 	f.sort = ui.SortOrder{}
 	f.sortedBy = f.sort
+}
+
+// navBaseIdx returns the effective history index for the next back/forward
+// step, accounting for an in-flight history navigation so rapid side-button
+// clicks step through multiple folders smoothly.
+func (f *fileState) navBaseIdx() int {
+	if f.loading && f.historyPending && f.pendingHistoryIdx >= 0 && f.pendingHistoryIdx < len(f.history) {
+		return f.pendingHistoryIdx
+	}
+	if f.historyIdx >= 0 && f.historyIdx < len(f.history) {
+		return f.historyIdx
+	}
+	return -1
+}
+
+func (f *fileState) canGoBack() bool {
+	return f.navBaseIdx() > 0
+}
+
+func (f *fileState) canGoForward() bool {
+	idx := f.navBaseIdx()
+	return idx >= 0 && idx < len(f.history)-1
+}
+
+// recordHistory appends dir after the current history position, dropping any
+// forward entries, as a browser or file manager does.
+func (f *fileState) recordHistory(dir string) {
+	if dir == "" {
+		return
+	}
+	if len(f.history) == 0 {
+		f.history = []string{dir}
+		f.historyIdx = 0
+		return
+	}
+	if f.historyIdx < 0 || f.historyIdx >= len(f.history) {
+		f.historyIdx = len(f.history) - 1
+	}
+	if f.history[f.historyIdx] == dir {
+		return
+	}
+	f.history = append(f.history[:f.historyIdx+1], dir)
+	if len(f.history) > maxFileHistory {
+		drop := len(f.history) - maxFileHistory
+		f.history = append([]string(nil), f.history[drop:]...)
+	}
+	f.historyIdx = len(f.history) - 1
+}
+
+// rewriteHistory updates visited paths under from to to, or removes them when
+// to is "", collapsing any adjacent duplicates that result.
+func (f *fileState) rewriteHistory(from, to string) {
+	if len(f.history) == 0 || from == "" {
+		return
+	}
+	cur := f.historyIdx
+	out := make([]string, 0, len(f.history))
+	newCur := -1
+	for i, p := range f.history {
+		np := p
+		if within(p, from) {
+			if to == "" {
+				if i == cur && len(out) > 0 {
+					newCur = len(out) - 1
+				}
+				continue
+			}
+			np = to + strings.TrimPrefix(p, from)
+		}
+		if len(out) > 0 && out[len(out)-1] == np {
+			if i == cur {
+				newCur = len(out) - 1
+			}
+			continue
+		}
+		if i == cur {
+			newCur = len(out)
+		}
+		out = append(out, np)
+	}
+	f.history = out
+	if len(out) == 0 {
+		f.historyIdx = -1
+	} else if newCur >= 0 {
+		f.historyIdx = newCur
+	} else {
+		f.historyIdx = min(max(cur, 0), len(out)-1)
+	}
+	f.historyPending = false
 }
 
 // chosenNames are the names of the rows chosen in the table.
@@ -95,6 +196,38 @@ func (a *App) listDir(s *Session, dir string, quiet bool) {
 // directory when dir cannot be read (for example after switching from sudo
 // mode out of /root back to a normal user).
 func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
+	a.listDirNav(s, dir, quiet, fallbackHome, -1)
+}
+
+// goBack opens the previous directory in s's file navigation history.
+func (a *App) goBack(s *Session) bool {
+	if s == nil || s.sftp == nil {
+		return false
+	}
+	idx := s.files.navBaseIdx()
+	if idx <= 0 {
+		return false
+	}
+	target := idx - 1
+	a.listDirNav(s, s.files.history[target], false, false, target)
+	return true
+}
+
+// goForward opens the next directory in s's file navigation history.
+func (a *App) goForward(s *Session) bool {
+	if s == nil || s.sftp == nil {
+		return false
+	}
+	idx := s.files.navBaseIdx()
+	if idx < 0 || idx >= len(s.files.history)-1 {
+		return false
+	}
+	target := idx + 1
+	a.listDirNav(s, s.files.history[target], false, false, target)
+	return true
+}
+
+func (a *App) listDirNav(s *Session, dir string, quiet, fallbackHome bool, historyTarget int) {
 	if s.sftp == nil {
 		return
 	}
@@ -103,6 +236,12 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 	f.listSeq++
 	seq := f.listSeq
 	f.loading = true
+	if historyTarget >= 0 {
+		f.historyPending = true
+		f.pendingHistoryIdx = historyTarget
+	} else {
+		f.historyPending = false
+	}
 	if !quiet {
 		f.err = nil
 		f.pathEdit = dir
@@ -119,6 +258,7 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 				return
 			}
 			f.loading = false
+			f.historyPending = false
 			if err != nil {
 				if (fallbackHome || (s.Host != nil && s.Host.LastDir == dir)) && home != "" && home != dir {
 					if s.Host != nil && s.Host.LastDir == dir {
@@ -148,6 +288,11 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 				selectedName = f.entries[f.row].Name
 			}
 			f.cwd, f.pathEdit, f.entries = dir, dir, entries
+			if historyTarget >= 0 && historyTarget < len(f.history) && f.history[historyTarget] == dir {
+				f.historyIdx = historyTarget
+			} else {
+				f.recordHistory(dir)
+			}
 			if f.sort.Column == "" {
 				f.sort = a.fileSort()
 			}
@@ -495,6 +640,22 @@ func (a *App) filePanel(c *ui.Context) {
 	if panel.Shortcut(0, ui.KeyF5) && !c.ShortcutRepeated() && f.cwd != "" {
 		a.openDir(s, f.cwd)
 	}
+	// Mouse side buttons (Back/Forward) navigate history when the file panel
+	// has focus, or when the pointer hovers over it even if focus is still in
+	// the terminal above.
+	hovered := panel.Hovered()
+	navBack := panel.Shortcut(0, ui.KeyBack)
+	navFwd := panel.Shortcut(0, ui.KeyForward)
+	if hovered {
+		navBack = c.Shortcut(0, ui.KeyBack) || navBack
+		navFwd = c.Shortcut(0, ui.KeyForward) || navFwd
+	}
+	if navBack && !c.ShortcutRepeated() {
+		a.goBack(s)
+	}
+	if navFwd && !c.ShortcutRepeated() {
+		a.goForward(s)
+	}
 }
 
 // dropZone makes e take files dropped from the system's file manager, to
@@ -561,6 +722,12 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 		if f.cwd != "" {
 			a.openDir(s, f.cwd)
 		}
+	}
+	if f.tree.List.Shortcut(c, 0, ui.KeyBack) && !c.ShortcutRepeated() {
+		a.goBack(s)
+	}
+	if f.tree.List.Shortcut(c, 0, ui.KeyForward) && !c.ShortcutRepeated() {
+		a.goForward(s)
 	}
 }
 
@@ -647,6 +814,12 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 		}
 		if f.table.Shortcut(c, 0, ui.KeyF5) && !c.ShortcutRepeated() && f.cwd != "" {
 			a.openDir(s, f.cwd)
+		}
+		if f.table.Shortcut(c, 0, ui.KeyBack) && !c.ShortcutRepeated() {
+			a.goBack(s)
+		}
+		if f.table.Shortcut(c, 0, ui.KeyForward) && !c.ShortcutRepeated() {
+			a.goForward(s)
 		}
 		for i := 1; i <= 9; i++ {
 			key := ui.Key(int(ui.Key1) + i - 1)
