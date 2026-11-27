@@ -1428,7 +1428,8 @@ menus of the file table and of the folder tree:
 - The file table's menu has New folder, New file, Rename (one item
   chosen) and Delete (one or more chosen). With the table focused, F2
   renames the chosen item and Delete (or Cmd+Backspace on macOS) deletes
-  the chosen items.
+  the chosen items. Pressing F5 while the file panel is focused refreshes
+  the current folder.
 - The folder tree's menu acts on the folder right-clicked, without
   opening it: Open, Upload files, Upload folder (into that folder), New
   folder, New file, Rename, Delete, Refresh and Copy path. `/` has no

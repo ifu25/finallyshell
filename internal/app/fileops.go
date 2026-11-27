@@ -344,7 +344,7 @@ func (a *App) treeMenu(c *ui.Context, m *ui.Menu, s *Session, dir string) {
 		}
 	}
 	m.Separator()
-	if m.Item(locales.Refresh()).Chosen() {
+	if m.Item(locales.Refresh()).Shortcut(0, ui.KeyF5).Chosen() {
 		if dir == f.cwd {
 			a.openDir(s, dir)
 		} else {

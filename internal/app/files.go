@@ -138,17 +138,38 @@ func (a *App) listDirMode(s *Session, dir string, quiet, fallbackHome bool) {
 				return
 			}
 			f.err = nil
+			var selectedName string
 			if dir != f.cwd {
 				f.chosen.Clear()
 				f.row = -1
 				f.reveal = nil
 				f.table.ScrollTo(0, ui.Start)
+			} else if f.row >= 0 && f.row < len(f.entries) {
+				selectedName = f.entries[f.row].Name
 			}
 			f.cwd, f.pathEdit, f.entries = dir, dir, entries
 			if f.sort.Column == "" {
 				f.sort = a.fileSort()
 			}
 			f.sortEntries()
+			if len(f.reveal) == 0 {
+				if f.chosen.Len() > 0 {
+					kept := f.chosenNames()
+					f.chosen.Clear()
+					for _, name := range kept {
+						f.chosen.Add(name)
+					}
+				}
+				if selectedName != "" {
+					if i := slices.IndexFunc(f.entries, func(e remotefs.Entry) bool { return e.Name == selectedName }); i >= 0 {
+						f.row = i
+					} else if f.row >= len(f.entries) {
+						f.row = len(f.entries) - 1
+					}
+				} else if f.row >= len(f.entries) {
+					f.row = len(f.entries) - 1
+				}
+			}
 			f.subdirs[dir] = dirNames(dir, f.entries)
 			if s.Host != nil && s.Host.LastDir != dir {
 				s.Host.LastDir = dir
@@ -425,7 +446,7 @@ func (a *App) filePanel(c *ui.Context) {
 			if widgets.IconButton(c, "arrow-up", locales.ParentFolder()).Clicked() && f.cwd != "" {
 				a.openDir(s, path.Dir(f.cwd))
 			}
-			if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() && f.cwd != "" {
+			if widgets.IconButtonBusy(c, "refresh-cw", locales.Refresh()+" (F5)", f.loading || s.sftpSwitching).Clicked() && f.cwd != "" {
 				a.openDir(s, f.cwd)
 			}
 			if widgets.IconButton(c, "house", locales.HomeFolder()).Clicked() && s.sftp != nil {
@@ -453,9 +474,6 @@ func (a *App) filePanel(c *ui.Context) {
 			if dl.Clicked() && len(names) > 0 {
 				a.download(s, names, "")
 			}
-			if f.loading || s.sftpSwitching {
-				ui.Spinner(c)
-			}
 			ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
 			a.downloadsButton(c)
 		})
@@ -473,6 +491,9 @@ func (a *App) filePanel(c *ui.Context) {
 	}
 	if panel.Shortcut(ui.Ctrl, ui.KeyB) && f.cwd != "" {
 		a.addBookmark(s, f.cwd)
+	}
+	if panel.Shortcut(0, ui.KeyF5) && !c.ShortcutRepeated() && f.cwd != "" {
+		a.openDir(s, f.cwd)
 	}
 }
 
@@ -532,6 +553,14 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 			targetDir = dir
 		}
 		a.pasteFiles(c, s, targetDir)
+	}
+	if f.tree.List.Shortcut(c, 0, ui.KeyF5) && !c.ShortcutRepeated() {
+		if dir := f.tree.Item(f.treeRow); dir != "" && dir != f.cwd {
+			a.loadSubdirs(s, dir)
+		}
+		if f.cwd != "" {
+			a.openDir(s, f.cwd)
+		}
 	}
 }
 
@@ -616,6 +645,9 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 		if f.table.Shortcut(c, ui.Ctrl, ui.KeyB) && f.cwd != "" {
 			a.addBookmark(s, f.cwd)
 		}
+		if f.table.Shortcut(c, 0, ui.KeyF5) && !c.ShortcutRepeated() && f.cwd != "" {
+			a.openDir(s, f.cwd)
+		}
 		for i := 1; i <= 9; i++ {
 			key := ui.Key(int(ui.Key1) + i - 1)
 			if f.table.Shortcut(c, ui.Ctrl, key) {
@@ -672,7 +704,7 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 				a.askDeleteChosen(s)
 			}
 			m.Separator()
-			if m.Item(locales.Refresh()).Chosen() {
+			if m.Item(locales.Refresh()).Shortcut(0, ui.KeyF5).Disabled(f.cwd == "").Chosen() && f.cwd != "" {
 				a.openDir(s, f.cwd)
 			}
 			m.Submenu(locales.SortBy(), func(sm *ui.Menu) { a.sortMenu(sm, s) })

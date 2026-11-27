@@ -461,12 +461,18 @@ func (a *App) bottomTabs() []bottomTab {
 // terminal, a panel row's own in it.
 func (a *App) bottomPanel(c *ui.Context, tab *int) {
 	tabs := a.bottomTabs()
-	ui.Column(c).Fill().Background(theme.Background).Children(func() {
+	col := ui.Column(c).Fill().Background(theme.Background)
+	col.Children(func() {
 		a.panelTabRow(c, tabs, tab, false)
 		if *tab >= 0 && *tab < len(tabs) {
 			tabs[*tab].page(c)
 		}
 	})
+	if *tab == tabFiles && col.Shortcut(0, ui.KeyF5) && !c.ShortcutRepeated() {
+		if s := a.connSession(); s != nil && !s.isNewTab() && !s.isLocal() && s.files.cwd != "" {
+			a.openDir(s, s.files.cwd)
+		}
+	}
 }
 
 // setLanguage shows tag, "" for the system's language, and keeps the

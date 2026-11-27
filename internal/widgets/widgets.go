@@ -17,6 +17,24 @@ func IconButton(c *ui.Context, icon, label string) ui.Element {
 	return IconButtonBadge(c, icon, label, 0)
 }
 
+// IconButtonBusy is an IconButton that shows a centered spinner of the same
+// size while busy, keeping the toolbar layout fixed during loading.
+func IconButtonBusy(c *ui.Context, icon, label string, busy bool) ui.Element {
+	b := ui.Box(c.Key(icon+"|"+label)).Size(24, 24).Center().Radius(5).
+		Role(ui.RoleButton).Label(label).Tooltip(label).Shrink(0)
+	if b.Hovered() {
+		b.Background(c.Theme().Text.Alpha(0.07))
+	}
+	b.Children(func() {
+		if busy {
+			ui.Spinner(c).FontSize(15)
+		} else {
+			ui.Icon(c, icons.Get(icon)).FontSize(15).TextColor(c.Theme().TextMuted)
+		}
+	})
+	return b
+}
+
 // ToggleIconButton is an IconButton that stays pressed while on, as a
 // toggle button: tinted with the accent then. Ask Clicked on what it
 // returns, and flip the value.
