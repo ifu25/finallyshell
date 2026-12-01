@@ -125,7 +125,7 @@ func paneHost(t *testing.T, home string, mon bool) (*App, *fakePlatform, *Sessio
 			s.hostKeyQ.Answer <- true
 			s.hostKeyQ = nil
 		}
-		return s.status == statusFailed || s.files.cwd == home && !s.files.loading
+		return s.status == statusFailed || s.files.cwd != "" && !s.files.loading
 	})
 	if s.status != statusConnected {
 		t.Fatal(describeError(s.err))

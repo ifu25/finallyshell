@@ -2,10 +2,13 @@ package app
 
 import (
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
+	"finallyshell/internal/config"
 	"finallyshell/internal/remotefs"
 	"finallyshell/locales"
 
@@ -28,10 +31,10 @@ func (f *editorFixture) exists(name string) bool {
 }
 
 // menu right-clicks the row of name and chooses item from its menu.
-func (f *editorFixture) menu(t *testing.T, name, item string) {
+func (f *editorFixture) menu(t *testing.T, name string, item ...string) {
 	t.Helper()
 	f.tt.RightClickAt(rowCenter(t, f.tt, name))
-	if err := f.tt.ChooseMenuItem(item); err != nil {
+	if err := f.tt.ChooseMenuItem(item...); err != nil {
 		t.Fatalf("%s: %v; menu %q", name, err, f.tt.Menu())
 	}
 	f.tt.Frame()
@@ -42,7 +45,7 @@ func (f *editorFixture) menu(t *testing.T, name, item string) {
 func (f *editorFixture) treeMenu(t *testing.T, p, item string) {
 	t.Helper()
 	f.showInTree(t, p)
-	f.menu(t, filepath.Base(p), item)
+	f.menu(t, path.Base(p), item)
 }
 
 func (f *editorFixture) showInTree(t *testing.T, p string) {
@@ -57,6 +60,146 @@ func (f *editorFixture) showInTree(t *testing.T, p string) {
 		}
 	}
 	t.Fatalf("%s is not in the tree", p)
+}
+
+func TestFileQuickDeleteOption(t *testing.T) {
+	f := newEditorFixture(t)
+	a, tt := f.a, f.tt
+	tableMenu(t, tt, "app.yaml")
+	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err == nil {
+		t.Fatal("fast delete is available by default")
+	}
+	tt.CloseMenu()
+	a.openOptions()
+	options := f.p.show(t, WindowOptions)
+	if err := options.Click(locales.OptionsFileManager()); err != nil {
+		t.Fatal(err)
+	}
+	options.Frame()
+	if err := options.Click(locales.OptionSftpQuickDelete()); err != nil {
+		t.Fatal(err)
+	}
+	if !a.settings.SFTPQuickDelete || !config.LoadSettings().SFTPQuickDelete {
+		t.Fatal("quick delete setting did not persist")
+	}
+	saveShot(t, options, "options-fast-delete-en.png")
+	f.p.SetLocale("zh-Hans")
+	options.Frame()
+	saveShot(t, options, "options-fast-delete-zh.png")
+	f.p.SetLocale("en")
+	if err := options.Click(locales.Done()); err != nil {
+		t.Fatal(err)
+	}
+
+	// 提权 SFTP 的普通删除走 SFTP，快速删除不能借用登录用户的 SSH 通道。
+	f.s.sftpSudo = true
+	tableMenu(t, tt, "app.yaml")
+	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err == nil {
+		t.Fatal("fast delete is available in sudo SFTP mode")
+	}
+	tt.CloseMenu()
+	a.deleteFiles(f.s, f.remoteDir, []string{"app.yaml"}, false, true)
+	if a.fileDlg != nil || !f.exists("app.yaml") {
+		t.Fatal("fast delete started in sudo SFTP mode")
+	}
+	f.s.sftpSudo = false
+
+	if menu := tableMenu(t, tt, "app.yaml"); !slices.Contains(menu, locales.Delete()) || slices.Contains(menu, locales.SftpQuickDelete()) {
+		t.Fatalf("expected a Delete submenu without a top-level Fast Delete item: %q", menu)
+	}
+	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if d := a.fileDlg; d == nil || !d.quick || d.busy || !f.exists("app.yaml") {
+		t.Fatalf("quick delete did not wait for confirmation: %+v", d)
+	}
+	if !tt.HasText(locales.SftpQuickDeleteWarning()) {
+		t.Fatal("fast delete confirmation does not warn about cancellation")
+	}
+	saveShot(t, tt, "file-fast-delete-en.png")
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+	if a.fileDlg != nil || !f.exists("app.yaml") {
+		t.Fatal("cancel changed the file")
+	}
+
+	// This SFTP server refuses exec, so the error stays in the dialog.
+	f.p.SetLocale("zh-Hans")
+	tt.Frame()
+	tableMenu(t, tt, "app.yaml")
+	entry, ok := tt.Find(locales.Delete())
+	if !ok {
+		t.Fatal("Delete is missing from the context menu")
+	}
+	tt.Move(entry.X+entry.W/2, entry.Y+entry.H/2)
+	if !tt.HasText(locales.SftpRegularDelete()) || !tt.HasText(locales.SftpQuickDelete()) {
+		t.Fatalf("Delete submenu is missing an action: %q", tt.Texts())
+	}
+	keyLabel := "Delete"
+	if runtime.GOOS == "darwin" {
+		keyLabel = "⌦"
+	}
+	hint, ok := tt.Find(keyLabel)
+	if !ok || hint.X <= entry.X || hint.X >= entry.X+entry.W || hint.Y >= entry.Y+entry.H {
+		t.Fatalf("Delete key hint is not on the parent menu item: parent %+v, hint %+v", entry, hint)
+	}
+	saveShot(t, tt, "file-fast-delete-menu-zh.png")
+	if err := tt.ChooseMenuItem(locales.Delete(), locales.SftpQuickDelete()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	saveShot(t, tt, "file-fast-delete-zh.png")
+	if err := tt.Click(locales.SftpQuickDelete()); err != nil {
+		t.Fatal(err)
+	}
+	f.settled(t)
+	if d := a.fileDlg; d == nil || d.err == nil || !f.exists("app.yaml") {
+		t.Fatalf("server rejection was not shown: %+v", d)
+	}
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+
+	a.openOptions()
+	options = f.p.show(t, WindowOptions)
+	if err := options.Click(locales.OptionConfirmSftpQuickDelete()); err != nil {
+		t.Fatal(err)
+	}
+	if !a.settings.NoConfirmSFTPQuickDelete || !config.LoadSettings().NoConfirmSFTPQuickDelete {
+		t.Fatal("fast deletion confirmation setting did not persist")
+	}
+	saveShot(t, options, "options-fast-delete-no-confirm-zh.png")
+	if err := options.Click(locales.Done()); err != nil {
+		t.Fatal(err)
+	}
+	f.menu(t, "app.yaml", locales.Delete(), locales.SftpQuickDelete())
+	f.settled(t)
+	if d := a.fileDlg; d == nil || !d.skipConfirmation || d.err == nil || !f.exists("app.yaml") {
+		t.Fatalf("fast deletion did not start immediately or show the exec error: %+v", d)
+	}
+	if tt.HasText(locales.DeleteFileTitle("app.yaml")) || !tt.HasText(locales.Retry()) {
+		t.Fatalf("fast deletion showed a confirmation or missed retry: %q", tt.Texts())
+	}
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+
+	f.menu(t, "app.yaml", locales.Delete(), locales.SftpRegularDelete())
+	if d := a.fileDlg; d == nil || d.quick || d.busy || !tt.HasText(locales.DeleteFileTitle("app.yaml")) {
+		t.Fatalf("regular delete did not wait for confirmation: %+v", d)
+	}
+	if tt.HasText(locales.SftpQuickDeleteWarning()) {
+		t.Fatal("regular delete shows the fast delete warning")
+	}
+	if err := tt.Click(locales.Delete()); err != nil {
+		t.Fatal(err)
+	}
+	f.settled(t)
+	if a.fileDlg != nil || f.exists("app.yaml") {
+		t.Fatal("regular delete failed")
+	}
 }
 
 // The table's menu, F2 and Delete rename, create and delete files, and
@@ -183,7 +326,7 @@ func TestFileOpsInTable(t *testing.T) {
 
 	// A delete that fails half way asks again for what is left: here
 	// ghost isn't there, so the first try removes legacy.ini and fails.
-	a.askDelete(s, f.dir, []string{"legacy.ini", "ghost"}, false)
+	a.deleteFiles(s, f.remoteDir, []string{"legacy.ini", "ghost"}, false, false)
 	tt.Frame()
 	tt.Click(locales.Delete())
 	f.settled(t)
@@ -227,14 +370,14 @@ func TestFileOpsInTree(t *testing.T) {
 		os.MkdirAll(filepath.Join(f.dir, d), 0o755)
 	}
 	// In docs, srv shows in the tree alone, not in the table.
-	a.openDir(s, f.dir)
+	a.openDir(s, f.remoteDir)
 	f.settled(t)
-	a.openDir(s, filepath.Join(f.dir, "docs"))
+	a.openDir(s, f.remotePath("docs"))
 	f.settled(t)
 	docs := s.files.cwd
 
-	f.treeMenu(t, filepath.Join(f.dir, "srv"), locales.NewFolder())
-	if a.fileDlg == nil || a.fileDlg.dir != filepath.Join(f.dir, "srv") {
+	f.treeMenu(t, f.remotePath("srv"), locales.NewFolder())
+	if a.fileDlg == nil || a.fileDlg.dir != f.remotePath("srv") {
 		t.Fatalf("dialog %+v", a.fileDlg)
 	}
 	tt.Type("cache")
@@ -245,7 +388,7 @@ func TestFileOpsInTree(t *testing.T) {
 	}
 
 	// Renaming a folder that isn't current leaves the current one.
-	f.treeMenu(t, filepath.Join(f.dir, "srv"), locales.Rename())
+	f.treeMenu(t, f.remotePath("srv"), locales.Rename())
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("service")
 	tt.Key(0, ui.KeyEnter)
@@ -258,29 +401,40 @@ func TestFileOpsInTree(t *testing.T) {
 	}
 
 	// Renaming a folder the current one is in follows it.
-	a.openDir(s, filepath.Join(f.dir, "service", "www"))
+	a.openDir(s, f.remotePath("service", "www"))
 	f.settled(t)
-	f.treeMenu(t, filepath.Join(f.dir, "service"), locales.Rename())
+	f.treeMenu(t, f.remotePath("service"), locales.Rename())
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("svc")
 	tt.Key(0, ui.KeyEnter)
 	f.settled(t)
-	if want := filepath.Join(f.dir, "svc", "www"); s.files.cwd != want || s.files.err != nil {
+	if want := f.remotePath("svc", "www"); s.files.cwd != want || s.files.err != nil {
 		t.Fatalf("cwd %s, want %s; err %v", s.files.cwd, want, s.files.err)
 	}
-	if !s.files.tree.Open.Has(filepath.Join(f.dir, "svc")) || s.files.tree.Open.Has(filepath.Join(f.dir, "service")) {
+	if !s.files.tree.Open.Has(f.remotePath("svc")) || s.files.tree.Open.Has(f.remotePath("service")) {
 		t.Error("the tree's open folders didn't follow the rename")
 	}
 
 	// Deleting it goes to the folder it was in.
-	f.treeMenu(t, filepath.Join(f.dir, "svc"), locales.Delete())
+	a.settings.SFTPQuickDelete = true
+	dir := f.remotePath("svc")
+	f.showInTree(t, dir)
+	f.menu(t, filepath.Base(dir), locales.Delete(), locales.SftpQuickDelete())
+	if d := a.fileDlg; d == nil || !d.quick || !d.dirs || !tt.HasText(locales.SftpQuickDeleteWarning()) {
+		t.Fatalf("fast delete from the tree didn't show its folder confirmation: %+v", d)
+	}
+	if err := tt.Click(locales.Cancel()); err != nil {
+		t.Fatal(err)
+	}
+	a.settings.SFTPQuickDelete = false
+	f.treeMenu(t, f.remotePath("svc"), locales.Delete())
 	if !tt.HasText(locales.DeleteFileTitle("svc")) {
 		t.Fatalf("texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "tree-delete-en.png")
 	tt.Click(locales.Delete())
 	f.settled(t)
-	if f.exists("svc") || s.files.cwd != f.dir || s.files.err != nil {
+	if f.exists("svc") || s.files.cwd != f.remoteDir || s.files.err != nil {
 		t.Fatalf("svc %v; cwd %s; err %v", f.exists("svc"), s.files.cwd, s.files.err)
 	}
 

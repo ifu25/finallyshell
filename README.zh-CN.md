@@ -13,6 +13,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue" alt="许可证"></a>
   <br>
   <a href="https://awesomemygo.dev/apps/finallyshell"><img src="https://awesomemygo.dev/badge.svg" alt="已收录于 Awesome MyGo"></a>
+  <br>
+  <a href="https://trendshift.io/repositories/343771?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-343771" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/343771/daily?language=Go" alt="TooonyChen%2Ffinallyshell | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
@@ -28,6 +30,9 @@
 用过 FinalShell 的话，打开就会用：左上是服务器状态，下面是会话，右边是终端，终端下面是服务器上的文件。Finallyshell 保留了这个布局，把会话标签放进左下角的竖向列表，可以滚动，也可以拖动排序。
 
 它是用 Go 和 [MyGo](https://github.com/egoist/mygo) 界面库写的原生程序，不需要装 Java。终端用的是 [Ghostty](https://ghostty.org) 的终端引擎 libghostty-vt。密码存在系统的钥匙串里，不写进文件。
+
+> [!IMPORTANT]
+> 本项目的官方渠道只有本仓库和它的网站 [tooonychen.github.io/finallyshell](https://tooonychen.github.io/finallyshell/zh-CN/)，这里的 [Releases](https://github.com/TooonyChen/finallyshell/releases) 是唯一的官方下载来源。其他以 Finallyshell 名义提供下载的网站都与本项目无关。
 
 ## 安装
 
@@ -103,7 +108,7 @@ macOS 上按 <kbd>Cmd</kbd>+<kbd>O</kbd>，其他系统按 <kbd>Ctrl</kbd>+<kbd>
 
 ### 文件
 
-终端下面的文件面板通过 SFTP 浏览服务器，在终端里 `cd` 时会跟着进入同一个目录。在文件或左边目录树的文件夹上右键，可以重命名、删除、新建文件和文件夹。把文件或文件夹从访达或资源管理器拖进来就是上传；下载可以存到“下载”文件夹，也可以自己选位置。传输同时跑三个，显示进度、速度和剩余时间，可以取消、重试；大量小文件的文件夹还可以打包传输，用 tar 和 gzip 边打包边传；Dock 图标或任务栏按钮上也显示数目和总进度。
+终端下面的文件面板通过 SFTP 浏览服务器，在终端里 `cd` 时会跟着进入同一个目录。点击表头可以按名称、大小、类型、修改时间或权限排序，再点一次反转顺序，文件夹始终在前；放大镜按钮可以按名称过滤当前文件夹。在文件或左边目录树的文件夹上右键，可以重命名、删除、新建文件和文件夹。把文件或文件夹从访达或资源管理器拖进来就是上传；下载可以存到“下载”文件夹，也可以自己选位置。传输同时跑三个，显示进度、速度和剩余时间，可以取消、重试；大量小文件的文件夹还可以打包传输，用 tar 和 gzip 边打包边传；Dock 图标或任务栏按钮上也显示数目和总进度。
 
 <p align="center">
   <img src="docs/screenshots/transfers-zh-CN.png" width="560" alt="下载列表里正在进行的传输">
@@ -201,7 +206,7 @@ locale 不是 UTF-8 的服务器也能用：终端可以转换 GBK、GB18030、B
 
 ## 从源码构建
 
-需要 Go 1.27.3 或更新的版本。
+需要 Go 1.27.4 或更新的版本。
 
 ```bash
 git clone https://github.com/TooonyChen/finallyshell.git

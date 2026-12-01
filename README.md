@@ -13,6 +13,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue" alt="License"></a>
   <br>
   <a href="https://awesomemygo.dev/apps/finallyshell"><img src="https://awesomemygo.dev/badge.svg" alt="Listed on Awesome MyGo"></a>
+  <br>
+  <a href="https://trendshift.io/repositories/343771?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-343771" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/343771/daily?language=Go" alt="TooonyChen%2Ffinallyshell | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
@@ -28,6 +30,9 @@
 If you have used FinalShell, you already know your way around: server stats at the top left, sessions under them, the terminal on the right and the remote files below it. Finallyshell keeps that layout and puts the session tabs in a vertical list you can scroll and drag to reorder.
 
 It is a native app written in Go with the [MyGo](https://github.com/egoist/mygo) UI toolkit, so there's no Java runtime to install. The terminal is libghostty-vt, the terminal engine of [Ghostty](https://ghostty.org). Passwords go to the system's keychain, never to a file.
+
+> [!IMPORTANT]
+> The project's only official places are this repository and its site, [tooonychen.github.io/finallyshell](https://tooonychen.github.io/finallyshell/), and [Releases](https://github.com/TooonyChen/finallyshell/releases) here is the only official download. Any other site that offers downloads under the Finallyshell name is not affiliated with this project.
 
 ## Install
 
@@ -103,7 +108,7 @@ While a session is connected, the panel at the top left shows the server's uptim
 
 ### Files
 
-The file panel under the terminal browses the server over SFTP, and follows the shell when you `cd` in the terminal. Right-click a file, or a folder in the tree beside it, to rename or delete it or to create a file or folder. Drag files or folders from Finder or Explorer to upload them; download to your Downloads folder or anywhere else. Transfers run three at a time, show progress, speed and time left, and can be canceled and retried. A folder of many small files can also go as one archive, packed with tar and gzip as it streams. The count and overall progress also show on the Dock icon or taskbar button.
+The file panel under the terminal browses the server over SFTP, and follows the shell when you `cd` in the terminal. Click a column header to sort the files by name, size, type, modified time or permissions, and click it again to reverse the order; folders stay first. The magnifier button filters the current folder by name. Right-click a file, or a folder in the tree beside it, to rename or delete it or to create a file or folder. Drag files or folders from Finder or Explorer to upload them; download to your Downloads folder or anywhere else. Transfers run three at a time, show progress, speed and time left, and can be canceled and retried. A folder of many small files can also go as one archive, packed with tar and gzip as it streams. The count and overall progress also show on the Dock icon or taskbar button.
 
 <p align="center">
   <img src="docs/screenshots/transfers-en.png" width="560" alt="The downloads popover with transfers in progress">
@@ -201,7 +206,7 @@ The defaults follow FinalShell; the panes' follow Ghostty on macOS and Windows T
 
 ## Build from source
 
-You need Go 1.27.3 or later.
+You need Go 1.27.4 or later.
 
 ```bash
 git clone https://github.com/TooonyChen/finallyshell.git

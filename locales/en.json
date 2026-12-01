@@ -100,6 +100,9 @@
   "leftPanelPages": "Sessions or connections",
   "connectionsPage": "Connections",
   "searchConnections": "Search connections",
+  "searchFiles": "Search files",
+  "noMatchingFiles": "No matching files",
+  "clearFileSearch": "Clear search",
   "connTreeEmpty": "No connections yet. Click + to add one.",
   "deleteHostBody": "It moves to the deleted connections, which “Show deleted” in the connection manager lists to restore.",
   "scSwitchLeftPanel": "Focus connections",
@@ -716,6 +719,7 @@
   },
   "editorEncoding": "Encoding",
   "editorLineEndings": "Line endings",
+  "editorMixedEndings": "Mixed",
   "editorUnsavedTitle": "Save the changes to {name}?",
   "editorUnsavedFiles": "{count, plural, one {Save the changes to # file?} other {Save the changes to # files?}}",
   "@editorUnsavedFiles": {
@@ -1140,6 +1144,12 @@
   "downloadFolderDefault": "Use default",
   "optionAskDownloadDir": "Ask where to save each download",
   "optionsFileManager": "File manager",
+  "optionSftpQuickDelete": "Enable Fast Delete (rm)",
+  "optionSftpQuickDeleteNote": "Runs rm over SSH on the remote server to speed up deletion of large numbers of files and folders.",
+  "optionConfirmSftpQuickDelete": "Confirm before fast deletion",
+  "sftpRegularDelete": "Regular Delete",
+  "sftpQuickDelete": "Fast Delete (rm)",
+  "sftpQuickDeleteWarning": "This runs rm -rf on the server. Once deletion starts, Cancel may not stop it on older SSH servers.",
   "optionsFileIcons": "File icon theme",
   "fileIconsPreview": "Preview",
   "fileIconsBundled": "Built in",
@@ -1192,6 +1202,15 @@
   "fileIconsThemes": "Themes",
   "newFile": "New file",
   "openFolder": "Open",
+  "changePermissions": "Change permissions…",
+  "changePermissionsTitle": "Change permissions",
+  "permissionOwner": "Owner",
+  "permissionGroup": "Group",
+  "permissionOthers": "Others",
+  "permissionRead": "Read",
+  "permissionWrite": "Write",
+  "permissionExecute": "Execute",
+  "symlinkPermissions": "Permissions cannot be changed on a symbolic link.",
   "renameFileTitle": "Rename “{name}”",
   "@renameFileTitle": {
     "placeholders": {
@@ -1427,6 +1446,7 @@
   "optionTraceNote": "Trace Route runs NextTrace on the server (nexttrace --traceroute --raw), which locates the hops with its own service and shows each as it arrives. When NextTrace is not installed, traceroute or tracepath is used, with the downloaded location data. The app never installs anything on the server.",
   "openPanelTab": "Open in its own tab",
   "backToTerminal": "Back to terminal",
+  "panelTabLabel": "{session} | {tab}",
   "hidePanel": "Hide panel",
   "showPanel": "Show panel",
   "movePanelRight": "Move panel to right side",
@@ -1434,7 +1454,6 @@
   "moveMonitorRight": "Move to right side",
   "moveMonitorLeft": "Move to left side",
   "scToggleBottomPanel": "Show or hide the bottom panel",
-  "panelTabLabel": "{session} | {tab}",
   "tabCommands": "Commands",
   "quickAll": "All",
   "quickNewCommand": "New command",
@@ -1451,6 +1470,7 @@
       }
     }
   },
+  "quickTooltipMore": "Right-click and choose Edit… to see the full command.",
   "quickSend": "Send",
   "quickPutInBar": "Put in the command bar",
   "quickEdit": "Edit…",
@@ -1678,5 +1698,7 @@
   "sudoFileManagerOffTip": "Click to switch file manager to sudo ({cmd}).",
   "sudoFileManagerSwitching": "Switching file manager identity…",
   "sudoFileManagerDisabledTip": "Enable sudo in connection settings to use this button.",
-  "sudoFileManagerWindowsTip": "Sudo mode is not available on Windows hosts."
+  "sudoFileManagerWindowsTip": "Sudo mode is not available on Windows hosts.",
+  "connectSelected": "Connect Selected",
+  "connectSelectedBody": "Open a session to each selected connection?"
 }

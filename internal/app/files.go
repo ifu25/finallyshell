@@ -19,16 +19,19 @@ const maxFileHistory = 100
 
 // fileState is the file panel of a session.
 type fileState struct {
-	cwd      string
-	pathEdit string
-	entries  []remotefs.Entry
-	loading  bool
-	err      error
-	table    ui.ListState
-	chosen   ui.Selection[string] // names in cwd
-	row      int
-	sort     ui.SortOrder
-	sortedBy ui.SortOrder
+	cwd        string
+	pathEdit   string
+	entries    []remotefs.Entry
+	shown      []remotefs.Entry
+	search     fileSearch
+	focusTable bool // 文件列表绘制后重新取得键盘焦点
+	loading    bool
+	err        error
+	table      ui.ListState
+	chosen     ui.Selection[string] // names in cwd
+	row        int
+	sort       ui.SortOrder
+	sortedBy   ui.SortOrder
 
 	// reveal holds entry names to choose and scroll into view once cwd is
 	// read again: a file just renamed, made, or uploaded.
@@ -171,10 +174,11 @@ func (f *fileState) rewriteHistory(from, to string) {
 	f.historyPending = false
 }
 
-// chosenNames are the names of the rows chosen in the table.
+// chosenNames are the names of the rows chosen in the table, in the
+// order it shows them.
 func (f *fileState) chosenNames() []string {
 	var names []string
-	for _, e := range f.entries {
+	for _, e := range f.rows() {
 		if f.chosen.Has(e.Name) {
 			names = append(names, e.Name)
 		}
@@ -278,14 +282,13 @@ func (a *App) listDirNav(s *Session, dir string, quiet, fallbackHome bool, histo
 				return
 			}
 			f.err = nil
-			var selectedName string
+			selectedName, previousRow := f.cursorName(), f.row
 			if dir != f.cwd {
 				f.chosen.Clear()
-				f.row = -1
+				f.closeSearch()
+				selectedName, previousRow = "", -1
 				f.reveal = nil
 				f.table.ScrollTo(0, ui.Start)
-			} else if f.row >= 0 && f.row < len(f.entries) {
-				selectedName = f.entries[f.row].Name
 			}
 			f.cwd, f.pathEdit, f.entries = dir, dir, entries
 			if historyTarget >= 0 && historyTarget < len(f.history) && f.history[historyTarget] == dir {
@@ -297,23 +300,9 @@ func (a *App) listDirNav(s *Session, dir string, quiet, fallbackHome bool, histo
 				f.sort = a.fileSort()
 			}
 			f.sortEntries()
-			if len(f.reveal) == 0 {
-				if f.chosen.Len() > 0 {
-					kept := f.chosenNames()
-					f.chosen.Clear()
-					for _, name := range kept {
-						f.chosen.Add(name)
-					}
-				}
-				if selectedName != "" {
-					if i := slices.IndexFunc(f.entries, func(e remotefs.Entry) bool { return e.Name == selectedName }); i >= 0 {
-						f.row = i
-					} else if f.row >= len(f.entries) {
-						f.row = len(f.entries) - 1
-					}
-				} else if f.row >= len(f.entries) {
-					f.row = len(f.entries) - 1
-				}
+			f.deriveRows(selectedName)
+			if f.row < 0 && f.search.filter == "" {
+				f.row = min(previousRow, len(f.shown)-1)
 			}
 			f.subdirs[dir] = dirNames(dir, f.entries)
 			if s.Host != nil && s.Host.LastDir != dir {
@@ -325,7 +314,7 @@ func (a *App) listDirNav(s *Session, dir string, quiet, fallbackHome bool, histo
 			if len(f.reveal) > 0 {
 				first := -1
 				var matched []string
-				for i, e := range f.entries {
+				for i, e := range f.shown {
 					if slices.Contains(f.reveal, e.Name) {
 						if first < 0 {
 							first = i
@@ -334,7 +323,7 @@ func (a *App) listDirNav(s *Session, dir string, quiet, fallbackHome bool, histo
 					}
 				}
 				if first < 0 {
-					for i, e := range f.entries {
+					for i, e := range f.shown {
 						if slices.ContainsFunc(f.reveal, func(name string) bool { return strings.EqualFold(e.Name, name) }) {
 							if first < 0 {
 								first = i
@@ -510,16 +499,9 @@ func (a *App) fileSort() ui.SortOrder {
 // of the chosen entry. It also saves the sort order in settings.
 func (a *App) sortFiles(s *Session) {
 	f := &s.files
-	var selectedName string
-	if f.row >= 0 && f.row < len(f.entries) {
-		selectedName = f.entries[f.row].Name
-	}
+	selectedName := f.cursorName()
 	f.sortEntries()
-	if selectedName != "" {
-		if i := slices.IndexFunc(f.entries, func(e remotefs.Entry) bool { return e.Name == selectedName }); i >= 0 {
-			f.row = i
-		}
-	}
+	f.deriveRows(selectedName)
 	if a.settings.FileSortColumn != f.sort.Column || a.settings.FileSortDescending != f.sort.Descending {
 		a.settings.FileSortColumn = f.sort.Column
 		a.settings.FileSortDescending = f.sort.Descending
@@ -576,9 +558,10 @@ func (a *App) filePanel(c *ui.Context) {
 	panel.Children(func() {
 		ui.Row(c).Padding(4, 8).Gap(4).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
 			a.sftpModeButton(c, s)
-			if ui.TextInput(c, &f.pathEdit).Grow(1).Submitted() {
+			if ui.TextInput(c, &f.pathEdit).Grow(filePathGrow).MinWidth(80).Submitted() {
 				a.openDir(s, f.pathEdit)
 			}
+			a.fileSearchField(c, s)
 			ui.Row(c).Gap(1).Children(func() {
 				openBtn := widgets.IconButton(c, "folder-open-star", locales.OpenDirectory()+" (Ctrl+O)")
 				openBtn.ContextMenu(func(m *ui.Menu) { a.bookmarksMenu(m, s) })
@@ -687,7 +670,12 @@ func (a *App) dirTree(c *ui.Context, s *Session) {
 	}, func(dir string) {
 		row := ui.Row(c).Gap(5).Grow(1).Radius(4)
 		a.dropZone(row, s, dir)
-		row.ContextMenu(func(m *ui.Menu) { a.treeMenu(c, m, s, dir) })
+		menu := func(m *ui.Menu) { a.treeMenu(c, m, s, dir) }
+		if a.settings.SFTPQuickDelete {
+			row.PopoverMenu(menu)
+		} else {
+			row.ContextMenu(menu)
+		}
 		row.Children(func() {
 			name := path.Base(dir)
 			// "/" is a folder like any other, not a workspace's root,
@@ -740,12 +728,12 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 	if f.sort.Column == "" {
 		f.sort = a.fileSort()
 	}
-	f.table.Sort = &f.sort
 	if f.sort != f.sortedBy {
 		a.sortFiles(s)
 	}
-	entries := f.entries
+	entries := f.rows()
 	f.table.Selected = &f.row
+	f.table.Sort = &f.sort
 	f.table.Selection = &f.chosen
 	f.table.KeepOffset = true
 	f.table.Key = func(i int) any { return entries[i].Name }
@@ -790,6 +778,13 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 				ui.Text(c, fmt.Sprintf("%d/%d", e.UID, e.GID))
 			}
 		}).Grow(1)
+		if f.focusTable && f.table.Focus(c) {
+			f.focusTable = false
+		}
+		if len(entries) == 0 && len(f.entries) > 0 {
+			// The search hides every row: say so, under the header.
+			widgets.Muted(c, locales.NoMatchingFiles()).Attach(ui.AnchorTop, ui.AnchorTop).Top(40)
+		}
 		// A double click or Enter opens a folder, or a file in the editor.
 		if t.Submitted() && f.row >= 0 && f.row < len(entries) {
 			if e := entries[f.row]; e.IsDir() {
@@ -835,9 +830,9 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 			a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
 		}
 		if del && f.chosen.Len() > 0 {
-			a.askDeleteChosen(s)
+			a.deleteChosen(s, false)
 		}
-		t.ContextMenu(func(m *ui.Menu) {
+		menu := func(m *ui.Menu) {
 			names := f.chosenNames()
 			if e, ok := f.entry(names); ok && editable(e) {
 				if m.Item(locales.Edit()).Chosen() {
@@ -873,9 +868,13 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 			if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).Chosen() && one {
 				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
 			}
-			if m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).Chosen() && len(names) > 0 {
-				a.askDeleteChosen(s)
+			canChmod := one && !e.Link
+			if m.Item(locales.ChangePermissions()).Disabled(!canChmod).Chosen() && canChmod {
+				a.askFilePermissions(s, path.Join(f.cwd, e.Name))
 			}
+			a.fileDeleteMenu(m, s, len(names) > 0, true, func(quick bool) {
+				a.deleteChosen(s, quick)
+			})
 			m.Separator()
 			if m.Item(locales.Refresh()).Shortcut(0, ui.KeyF5).Disabled(f.cwd == "").Chosen() && f.cwd != "" {
 				a.openDir(s, f.cwd)
@@ -884,7 +883,13 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 			if len(names) == 1 && m.Item(locales.CopyPath()).Chosen() {
 				c.WriteClipboard(path.Join(f.cwd, names[0]))
 			}
-		})
+		}
+		if a.settings.SFTPQuickDelete {
+			// Use the same style as the tree and show the shortcut on the submenu row.
+			t.PopoverMenu(menu)
+		} else {
+			t.ContextMenu(menu)
+		}
 		if over {
 			ui.Text(c, locales.DropToUpload(f.cwd)).Padding(6, 12).Radius(6).
 				Background(theme.Accent).TextColor(theme.AccentText).

@@ -491,6 +491,20 @@ password is not known asks for it, and the next ones wait, so the
 prompts come one at a time; Cancel skips that connection and goes on
 with the next. The Connections page has the same item.
 
+In both the connection manager and the Connections page, Ctrl-click
+(Cmd-click on macOS) adds or removes individual rows; Shift-click selects
+a range. Right-click a selected row and choose "Connect Selected", or
+press Enter, to open only the selected, visible connections in tree order.
+Selected folders do not include their contents automatically; deleted
+connections are skipped. More than 10 connections asks first. Other row
+menu actions still apply to the row the menu was opened on. Enter uses
+the visible selection even when the keyboard cursor is on a different,
+unselected row. F2 and Delete act on the keyboard cursor only while its
+row is selected.
+
+Dragging several selected rows moves them together. If a selected folder
+also contains selected descendants, those descendants stay inside it.
+
 Dragging a connection or folder onto a folder row moves it into that
 folder. Dropping it on a connection row moves it into the folder of that
 connection, and dropping it on empty space moves it to the top level. A
@@ -1047,7 +1061,14 @@ script that also runs on BusyBox. When tools such as `lscpu`, `nproc` or
 ## Terminal
 
 The top right is the terminal. When a session disconnects, the last screen
-stays, and a "Reconnect" bar appears at the top.
+stays, and a "Reconnect" bar appears at the top. Reconnecting SSH keeps the
+previous output and scrollback in each pane, with the new shell's output
+appended below it. A failed reconnect retains the old output for another
+attempt. A full-screen program's alternate screen is left behind while the
+main shell history is kept. Closing the tab or application releases this
+history; it is not saved across application restarts.
+
+![SSH output retained after reconnect](../screenshots/reconnect-history-en.png)
 
 ### Find
 
@@ -1081,9 +1102,7 @@ system's full screen. Pressing it again leaves full screen.
   when the app leaves its full screen.
 - Leaving the system's full screen by the system's means (the green button
   on macOS) also leaves the app's full screen.
-- On a [panel row](#bottom-panel-in-a-tab-of-its-own), which has no
-  terminal, the key does nothing. Going to a panel row while in full
-  screen shows its panel alone.
+- Full screen within the [panel tab](#bottom-panel-in-a-tab-of-its-own) shows the panel alone.
 - A [split](#splits) session shows all its panes in full screen.
 
 ### Splits
@@ -1198,7 +1217,7 @@ and lists its keys (see [Terminal › Command bar](#terminal--command-bar)).
   home folder. Folders are listed over the session's SFTP, so a server
   without SFTP shows the error in the popup, while sending and the history
   still work.
-- Up, Alt+H or the "History" button opens the history picker (the
+- Up, Alt+H (Cmd+Shift+H on macOS) or the "History" button opens the history picker (the
   button keeps the keyboard in the bar, and closes the picker when it is
   open; it is hidden while the history picker is off): the commands sent
   before that
@@ -1319,6 +1338,37 @@ The "Files" tab at the bottom right browses the server over SFTP: a folder
 tree on the left, a file table on the right (with multiple selection), and
 a path bar where a path can be typed directly.
 
+### Sorting files
+
+Click a column header or choose a field from the sort menu. Name, size,
+type, modification time, permissions and owner are sortable. Click the
+current column again to reverse the order. Directories remain before files
+in either direction. The app remembers the sort column and direction on
+this device.
+
+### Searching the folder
+
+The magnifier button after the path bar opens a search field in its
+place. It filters the table a quarter of a second after the last key, or
+at once with Enter: the rows whose name holds the text anywhere, without
+case, files and folders alike, in the table's sort order. When nothing
+matches, the table says "No matching files". The folder tree is not
+filtered, and the search looks only in the current folder, not in its
+subfolders.
+
+- Escape or the field's × clears the search, every row comes back, and
+  the field folds back into the button; so does clicking elsewhere while
+  the field is empty. While the search filters the rows the field stays
+  open, so it shows that the list is filtered.
+- Another folder starts with no search. A refresh keeps it.
+- Rows hidden by the search are no longer selected, so Delete, Download
+  and the other actions only act on rows you can see; clearing the
+  search does not select them again.
+- New, renamed and uploaded files that match the filter can be selected
+  and scrolled into view. The filter stays active.
+- In a narrow panel, such as the right column, the open field takes part
+  of the path bar's width, and the path bar keeps the larger part.
+
 ### Following the terminal's folder
 
 When the shell's working directory changes, as after `cd /var/log`, the
@@ -1422,19 +1472,20 @@ written, relative or absolute, not resolved.
 
 ### File operations
 
-Files and folders can be renamed, deleted and created from the context
-menus of the file table and of the folder tree:
+The context menus of the file table and folder tree offer operations on
+remote files and folders:
 
 - The file table's menu has New folder, New file, Rename (one item
-  chosen) and Delete (one or more chosen). With the table focused, F2
+  chosen), Change permissions (one file or folder chosen), and Delete
+  (one or more chosen). With the table focused, F2
   renames the chosen item and Delete (or Cmd+Backspace on macOS) deletes
   the chosen items. Pressing F5 while the file panel is focused refreshes
   the current folder. Mouse Back and Forward side buttons navigate through
   the session's visited folders (when the file panel is focused or hovered).
 - The folder tree's menu acts on the folder right-clicked, without
   opening it: Open, Upload files, Upload folder (into that folder), New
-  folder, New file, Rename, Delete, Refresh and Copy path. `/` has no
-  Rename or Delete.
+  folder, New file, Rename, Change permissions, Delete, Refresh and
+  Copy path. `/` has no Rename, Change permissions or Delete.
 
 Rename, New folder and New file ask for a name. Rename starts with the
 name chosen up to its extension, as Finder and Explorer do. A name that is
@@ -1443,12 +1494,27 @@ taken in the folder: a rename never replaces another file, and a new file
 never empties one that is there. Errors from the server (such as
 permission denied) show in the dialog, which stays open.
 
-Delete always asks first. A folder is deleted with everything in it. Links
+Change permissions reads the current permissions from the server. Tick
+Read, Write and Execute for the owner, group and others, then choose OK
+to save over SFTP. The dialog edits one file or folder at a time, keeps
+special mode bits, and leaves symbolic links and folder contents alone.
+
+Regular Delete always asks first. A folder is deleted with everything in it. Links
 are never followed: deleting a link to a folder removes the link, not the
-folder it points to. Up to 16 files of a folder are removed at the same
-time, so large folders don't wait for each round trip. Canceling the
-dialog stops a delete that is still running; what was already removed
-stays removed.
+folder it points to. Regular Delete uses SFTP and removes up to 16 files
+of a folder at the same time. Canceling the dialog stops a delete that is
+still running; what was already removed stays removed.
+
+**Options › File manager › Enable Fast Delete (rm)** turns **Delete** in
+the file table and folder tree into a submenu with **Regular Delete** and
+**Fast Delete (rm)**. The setting is off by default. Sudo SFTP mode uses Regular Delete. Fast Delete runs
+`rm -rf` in batches over one SSH session, avoiding per-file SFTP round
+trips. The server must allow SSH command execution, provide `xargs -0`,
+`sh` and `rm`, and expose the same paths to the shell and SFTP.
+**Confirm before fast deletion** is checked by default. Clear it to start
+as soon as you choose the menu item. The dialog shows any command error.
+On older SSH servers, such as OpenSSH before 7.9, deletion may continue
+after you select Cancel.
 
 After a change the folder is listed again and a renamed or new item is
 chosen in the table. When the current folder, or one it is in, is
@@ -1586,11 +1652,15 @@ treated as TOML by MyGo.
 
 ### Window
 
-There is one editor window (a child window of the main window, 1000×700,
-resizable), with a tab for each file. Each tab remembers the session it
-came from. The window title is `host:path` of the selected tab, and a tab
-with unsaved changes shows a dot. Opening a file that is already open
-switches to its tab.
+There is one editor window (1000×700, resizable), with a tab for each
+file. It is an ordinary window beside the main window, not above it:
+whichever of the two is clicked comes to the front, so the terminal can be
+used while a file stays open, and the editor can be minimized or moved to
+another display. Each tab remembers the session it came from. The window
+title is `host:path` of the selected tab, and a tab with unsaved changes
+shows a dot. Opening a file that is already open switches to its tab, and
+opening any file brings the editor window to the front, out of the taskbar
+or Dock if it was minimized.
 
 The toolbar has Save, Undo, Redo, Find, Replace, Go to line, Soft wrap and
 Reload from the server. The status bar at the bottom shows "Saved" or the
@@ -1667,8 +1737,16 @@ they changed (or the file was deleted), it asks whether to "Overwrite" or
 
 ### Line endings and encoding
 
-- The file's line endings are kept (CRLF or LF; a file with both is saved
-  with whichever it has more of).
+- Each line keeps the ending it has in the file (LF, CRLF, or a lone CR
+  as in old Mac files and progress output saved in logs), so saving after
+  an edit changes only what was edited, even in a file whose lines end in
+  different ways. A new line takes the ending of the line it was broken
+  from.
+- The status bar shows the ending every line has, LF, CRLF or CR, or
+  "Mixed" when they differ. Choosing LF or CRLF there converts every line,
+  which is a change to save; choosing the file's own ending again undoes
+  that change for a file that had one ending. Reloading a file with mixed
+  endings cannot be undone when its endings differ from the editor's.
 - UTF-8 is the default, and a leading BOM is kept.
 - For a file that is not valid UTF-8, a notice at the top says it may be in
   GB18030 (or GBK) and offers "Reopen as GB18030". Saving it unchanged
@@ -1922,9 +2000,18 @@ and kept in `quickcommands.json` (see
   after asking; its commands are kept, in no group, under "All".
 - The commands of the group chosen are buttons on the right, in rows
   that wrap. A button shows the command's name and, in gray, the command
-  when it is one line, or how many lines it has; its tooltip is the
-  whole command. The search box above them filters by name and by
-  command, ignoring case.
+  when it is one line, or how many lines it has ("3 lines"); a command
+  without a name shows its first line that is not blank. A button is at
+  most 420 wide, and never wider than the panel. The name has the room
+  first: the gray command is cut to what the name leaves, ending in "…",
+  and is left out when fewer than three characters of it would fit; the
+  count of lines is left out when the name does not fit beside it; the
+  name itself is cut only when it does not fit the button alone. The
+  tooltip is the name and, below it, the whole command; a script too
+  long for the window is cut to the lines that fit, with a last line
+  telling that Edit… in the button's context menu shows all of it. The
+  search box above the buttons filters by name and by command, ignoring
+  case.
 - A click sends the command to the session, through the same path as
   the command bar's Enter: in the session's encoding, the file panel
   following the shell's folder as it does after Enter, and each line that
@@ -1941,8 +2028,8 @@ and kept in `quickcommands.json` (see
   check box for each session, with its status dot and name. While it is
   not the current session, it is in the warning color. The command bar
   does not follow it: it always sends to its own session.
-  - Each session gets the command once (a panel row is its session, not
-    another one). New tabs and sessions that are not connected are
+  - Each session gets the command once (a panel tab is its session,
+    not another one). New tabs and sessions that are not connected are
     skipped; the others still get it.
   - The first send after the target changes to anything but the current
     session asks "Send to N sessions?", listing them, with Send and
@@ -1954,7 +2041,7 @@ and kept in `quickcommands.json` (see
     send, and "Put in the command bar" still fills the current session's
     bar only.
 - The buttons are dimmed and send nothing while the session is not
-  connected, in a new tab, and in a panel row whose session is not
+  connected, in a new tab, and in a panel tab whose session is not
   connected (with another target: while none of its sessions is
   connected); the commands can still be added, edited and arranged.
 - Right-click a button for Send, Put in the command bar (a one-line
@@ -1969,9 +2056,8 @@ and kept in `quickcommands.json` (see
   several lines, and "Press Enter after each line" (on by default). An
   empty name shows the command's first line instead. Save keeps it; Esc
   or Cancel gives up the changes.
-- The Commands tab can open in a tab of its own (see
-  [above](#bottom-panel-in-a-tab-of-its-own)), for a board of commands
-  as high as the window; its buttons send to its session.
+- The Commands tab can open [in a tab of its own](#bottom-panel-in-a-tab-of-its-own).
+  Its buttons send commands to the associated session.
 
 Not supported: commands with parameters to fill in, commands of one host only, syncing the
 commands, and a shortcut per command.
@@ -2024,8 +2110,8 @@ lines in and send them, without saving them as a quick command first.
 - "Save as command" opens the quick command editor on a new command of
   the lines selected, whole as Send takes them, or all of the text, with
   the editor's "Press Enter after each line".
-- The text is the same in every session and in a panel row's Commands
-  tab, and is kept across restarts: it is saved in `commandeditor.txt` in
+- The text is the same in every session and in a panel tab's
+  Commands tab, and is kept across restarts: it is saved in `commandeditor.txt` in
   the settings folder (see
   [configuration.md](configuration.md#commandeditortxt)) a second after
   typing stops, and as the app quits. It is not synced. A file that
@@ -2259,7 +2345,7 @@ is `optionAsAlt`.
 ### Terminal › Command bar
 
 Under "Show the command bar under the terminal", a "Keys" section lists
-the bar's keys: Enter, Tab, Up or Alt+H, Left and Right in the history
+the bar's keys: Enter, Tab, Up or the history shortcut, Left and Right in the history
 picker, Esc, and the Focus command bar shortcut as it is bound on
 Terminal › Shortcuts. The bar itself shows no key help.
 
@@ -2270,7 +2356,7 @@ applied at once, to every session:
 |---|---|---|
 | Show the command bar under the terminal | `noCommandBar` | Off hides the bar in every session: no popups, no history kept or read, no exec channel opened for it. The other switches can't change while it is off. |
 | Path picker | `noCommandBarPaths` | Tab on a path, or on a word that isn't the first. |
-| History picker | `noCommandBarHistory` | Up, Alt+H and the History button, which is hidden while it is off. Off also stops keeping the commands sent. |
+| History picker | `noCommandBarHistory` | Up, Alt+H (Cmd+Shift+H on macOS) and the History button, which is hidden while it is off. Off also stops keeping the commands sent. |
 | Command completion | `noCommandBarCommands` | Tab on the first word; off, Tab there opens the path picker. |
 | Read the server's shell history | `noServerHistory` | `~/.bash_history` and `~/.zsh_history` in the history picker. |
 
@@ -2439,7 +2525,7 @@ Notes:
   IBus's preferences, if it does nothing.
 - Show or hide the bottom panel is J as in VS Code. Ctrl+J alone is a
   newline in the shell, so on Windows and Linux it takes Shift too. It
-  does nothing in full screen and on a panel opened in a tab of its own.
+  does nothing in full screen or in a panel tab.
 - The panes' keys are Ghostty's on macOS and Windows Terminal's on
   Windows and Linux (Alt+Shift+= is its Alt+Shift+Plus on a US keyboard).
   Windows Terminal has no key for zoom; Ctrl+Shift+X is Terminator's, and
@@ -2452,9 +2538,10 @@ Notes:
   pane can split. The Shortcuts page accepts these Alt keys for the
   panes' actions, with a warning, and any of them can be changed there.
 - Letters with only Ctrl (Ctrl+A to Ctrl+Z and so on) all belong to the
-  shell and are not used as shortcuts on Windows and Linux. In MyGo's
-  legacy keyboard mode, Ctrl+[, Ctrl+I and Ctrl+M send nothing; that is an
-  upstream issue (#21), and the app does not work around it.
+  shell and are not used as shortcuts on Windows and Linux. Ctrl+[, Ctrl+I
+  and Ctrl+M send Esc, Tab and Enter (0x1b, 0x09, 0x0d) in the legacy
+  keyboard mode that shells use; a program that turns on the Kitty
+  keyboard protocol gets them as their own keys.
 
 ## Layout and split dividers
 
@@ -2464,7 +2551,7 @@ divider restores the default size. Every area has a minimum size, so it
 cannot be dragged out of sight. The sizes are saved in
 `finallyshell/settings.json` and restored at the next start. This includes
 the dividers of the Processes and Network tabs, which every session
-shares, in the bottom panel and in a panel opened in a tab of its own.
+shares, under the terminal and in a panel tab.
 
 The bottom panel can also collapse to its row of tabs (see
 [Window layout](#window-layout)); the divider's position is kept for

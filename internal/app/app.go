@@ -136,10 +136,10 @@ type App struct {
 	plat     Platform
 	settings config.Settings
 
-	hosts     *config.Store     // deleted hosts included: lists show hosts.Live()
-	passwords map[string]string // by host ID: what the host logs in with, this run
-	secrets   secretStore       // the system's credential store (secrets.go)
-	sessions          []*Session // new tabs included
+	hosts             *config.Store     // deleted hosts included: lists show hosts.Live()
+	passwords         map[string]string // by host ID: what the host logs in with, this run
+	secrets           secretStore       // the system's credential store (secrets.go)
+	sessions          []*Session        // new tabs included
 	active            int
 	lastActiveTab     *Session
 	midCloseTab       *Session
@@ -541,7 +541,7 @@ func (a *App) reconnect(s *Session) {
 		a.askSecret(need, func() { a.reconnect(s) })
 		return
 	}
-	s.disconnect()
+	s.stopConnection(true)
 	a.connect(s, a.passwords[s.Host.ID])
 }
 
